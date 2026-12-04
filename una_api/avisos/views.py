@@ -20,7 +20,8 @@ class AvisoListCreateView(APIView):
     def post(self, request):
         entrada = AvisoEntradaSerializer(data=request.data)
         if not entrada.is_valid():
-            return Response({"error": "Faltan datos: titulo, mensaje y servicio."},
+            campos = ", ".join(entrada.errors.keys())
+            return Response({"error": "Faltan o no son validos los campos: " + campos + "."},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
             aviso = AvisoService.registrar_aviso(**entrada.validated_data)
