@@ -12,8 +12,12 @@ class ServicioListView(generics.ListAPIView):
 
 
 class ServicioDetailView(generics.RetrieveUpdateAPIView):
-    queryset = Servicio.objects.all()
     serializer_class = ServicioSerializer
+    def get_queryset(self):
+        if self.request.user.is_staff:
+            return Servicio.objects.all()
+
+        return Servicio.objects.filter(estado=True)
 
     def get_permissions(self):
         if self.request.method in ['PUT', 'PATCH']:
