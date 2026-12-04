@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
@@ -17,7 +18,17 @@ class HorarioService {
   Future<List<Map<String, dynamic>>> obtenerHorarios(int usuarioId) async {
     final url = Uri.parse('$baseUrl/api/horarios/$usuarioId');
 
-    final respuesta = await http.get(url).timeout(const Duration(seconds: 15));
+    final http.Response respuesta;
+
+    try {
+      respuesta = await http.get(url).timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      throw Exception(
+          'El servidor tardó demasiado en responder. Intenta nuevamente.');
+    } on http.ClientException {
+      throw Exception(
+          'No se pudo conectar con el servidor. Verifica tu conexión e intenta nuevamente.');
+    }
 
     if (respuesta.statusCode == 200) {
       final datos = jsonDecode(respuesta.body);
@@ -29,10 +40,19 @@ class HorarioService {
           .toList();
     }
 
-    if (respuesta.statusCode == 404) {
-      throw Exception('El estudiante no existe');
-    }
+    // 400, 404 o 500: se muestra el mensaje que envía la API
+    throw Exception(_leerMensaje(respuesta));
+  }
 
-    throw Exception('Error al consultar horarios: ${respuesta.statusCode}');
+  String _leerMensaje(http.Response respuesta) {
+    try {
+      final datos = jsonDecode(respuesta.body);
+
+      if (datos is Map && datos['mensaje'] != null) {
+        return datos['mensaje'].toString();
+      }
+    } catch (_) {}
+
+    return 'Error al consultar horarios: ${respuesta.statusCode}';
   }
 }
