@@ -1,5 +1,6 @@
 class Validadores {
   static final RegExp _correo = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
+  static const String dominioInstitucional = '@est.unap.edu.pe';
 
   static String? obligatorio(String? valor, {required String campo}) {
     if (valor == null || valor.trim().isEmpty) {
@@ -15,6 +16,17 @@ class Validadores {
     }
     if (!_correo.hasMatch(valor!.trim())) {
       return 'Ingresa un correo válido';
+    }
+    return null;
+  }
+
+  static String? correoInstitucional(String? valor) {
+    final error = correo(valor);
+    if (error != null) {
+      return error;
+    }
+    if (!valor!.trim().toLowerCase().endsWith(dominioInstitucional)) {
+      return 'Usa tu correo institucional (@est.unap.edu.pe)';
     }
     return null;
   }

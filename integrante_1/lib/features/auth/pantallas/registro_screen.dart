@@ -130,9 +130,10 @@ class _RegistroScreenState extends State<RegistroScreen> {
                           autofillHints: const [AutofillHints.email],
                           decoration: const InputDecoration(
                             labelText: 'Correo institucional',
+                            helperText: 'Solo correos @est.unap.edu.pe',
                             prefixIcon: Icon(Icons.mail_outline),
                           ),
-                          validator: Validadores.correo,
+                          validator: Validadores.correoInstitucional,
                         ),
                         const SizedBox(height: 14),
                         TextFormField(

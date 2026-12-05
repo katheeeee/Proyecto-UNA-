@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from .models import Usuario
 
+DOMINIO_INSTITUCIONAL = '@est.unap.edu.pe'
+
 
 class UsuarioSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(source='email', read_only=True)
@@ -28,6 +30,10 @@ class RegistroSerializer(serializers.ModelSerializer):
 
     def validate_correo(self, value):
         correo = value.strip().lower()
+        if not correo.endswith(DOMINIO_INSTITUCIONAL):
+            raise serializers.ValidationError(
+                'Use su correo institucional (@est.unap.edu.pe).'
+            )
         if Usuario.objects.filter(email__iexact=correo).exists():
             raise serializers.ValidationError('El correo ya está registrado.')
         return correo

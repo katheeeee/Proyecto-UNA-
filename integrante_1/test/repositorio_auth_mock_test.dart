@@ -48,13 +48,13 @@ void main() {
   test('permite registrarse y luego iniciar sesión', () async {
     await repositorio.registrar(
       nombreCompleto: 'Luis Condori',
-      correo: 'luis@una.edu.pe',
+      correo: 'luis@est.unap.edu.pe',
       escuelaProfesional: 'Ingeniería Civil',
       contrasena: '87654321',
     );
 
     final sesion = await repositorio.iniciarSesion(
-      correo: 'luis@una.edu.pe',
+      correo: 'luis@est.unap.edu.pe',
       contrasena: '87654321',
     );
 

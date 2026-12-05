@@ -18,20 +18,22 @@ class AutenticacionTests(APITestCase):
             reverse('registro'),
             {
                 'nombre_completo': 'Benedicta Callo',
-                'correo': 'nueva@una.edu.pe',
+                'correo': 'nueva@est.unap.edu.pe',
                 'escuela_profesional': 'Ingeniería de Sistemas',
                 'password': '12345678',
             },
             format='json',
         )
         self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(respuesta.data['correo'], 'nueva@una.edu.pe')
-        self.assertTrue(UsuarioModel.objects.filter(email='nueva@una.edu.pe').exists())
+        self.assertEqual(respuesta.data['correo'], 'nueva@est.unap.edu.pe')
+        self.assertTrue(
+            UsuarioModel.objects.filter(email='nueva@est.unap.edu.pe').exists()
+        )
 
     def test_registro_rechaza_correo_duplicado(self):
         UsuarioModel.objects.create_user(
-            username='existe@una.edu.pe',
-            email='existe@una.edu.pe',
+            username='existe@est.unap.edu.pe',
+            email='existe@est.unap.edu.pe',
             password='12345678',
             nombre_completo='Usuario Existente',
         )
@@ -39,7 +41,7 @@ class AutenticacionTests(APITestCase):
             reverse('registro'),
             {
                 'nombre_completo': 'Otro Usuario',
-                'correo': 'existe@una.edu.pe',
+                'correo': 'existe@est.unap.edu.pe',
                 'escuela_profesional': 'Sistemas',
                 'password': '12345678',
             },
@@ -48,12 +50,30 @@ class AutenticacionTests(APITestCase):
         self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn('correo', respuesta.data)
 
+    def test_registro_rechaza_correo_no_institucional(self):
+        respuesta = self.client.post(
+            reverse('registro'),
+            {
+                'nombre_completo': 'Estudiante Externo',
+                'correo': 'estudiante@gmail.com',
+                'escuela_profesional': 'Sistemas',
+                'password': '12345678',
+            },
+            format='json',
+        )
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('correo', respuesta.data)
+        self.assertIn(
+            'Use su correo institucional (@est.unap.edu.pe).',
+            respuesta.data['correo'],
+        )
+
     def test_registro_rechaza_contrasena_corta(self):
         respuesta = self.client.post(
             reverse('registro'),
             {
                 'nombre_completo': 'Usuario Prueba',
-                'correo': 'corta@una.edu.pe',
+                'correo': 'corta@est.unap.edu.pe',
                 'escuela_profesional': 'Sistemas',
                 'password': '123',
             },
