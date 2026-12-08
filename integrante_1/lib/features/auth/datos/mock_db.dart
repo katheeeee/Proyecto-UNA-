@@ -1,3 +1,5 @@
+import '../../horario/modelos/bloque_horario.dart';
+import '../../inicio/modelos/resumen_inicio.dart';
 import '../modelos/actividad.dart';
 import '../modelos/usuario.dart';
 
@@ -7,6 +9,7 @@ class MockDb {
     _usuarios[normalizarCorreo(usuarioPrueba.correo)] = usuarioPrueba;
     _contrasenas[normalizarCorreo(usuarioPrueba.correo)] = contrasenaPrueba;
     _actividades.addAll(_crearActividades(referencia));
+    _horario.addAll(_crearHorario());
   }
 
   final Usuario usuarioPrueba = const Usuario(
@@ -21,7 +24,9 @@ class MockDb {
   final Map<String, Usuario> _usuarios = {};
   final Map<String, String> _contrasenas = {};
   final List<Actividad> _actividades = [];
+  final List<BloqueHorario> _horario = [];
   int _siguienteId = 2;
+  int _siguienteBloqueId = 100;
 
   String normalizarCorreo(String correo) => correo.trim().toLowerCase();
 
@@ -156,6 +161,78 @@ class MockDb {
         fechaEntrega: enDia(9, 16),
         completada: false,
       ),
+    ];
+  }
+
+  static const List<String> _dias = [
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+    'Domingo',
+  ];
+
+  String nombreDia(DateTime fecha) => _dias[fecha.weekday - 1];
+
+  List<BloqueHorario> listarHorario({String? dia, bool hoy = false}) {
+    final filtro = hoy ? nombreDia(DateTime.now()) : dia;
+    final lista = _horario.where((b) => filtro == null || b.dia == filtro).toList()
+      ..sort((a, b) {
+        final c = _dias.indexOf(a.dia).compareTo(_dias.indexOf(b.dia));
+        return c != 0 ? c : a.horaInicio.compareTo(b.horaInicio);
+      });
+    return List.unmodifiable(lista);
+  }
+
+  BloqueHorario crearBloque(BloqueHorario bloque) {
+    final nuevo = BloqueHorario(
+      id: _siguienteBloqueId++,
+      curso: bloque.curso,
+      aula: bloque.aula,
+      docente: bloque.docente,
+      dia: bloque.dia,
+      horaInicio: bloque.horaInicio,
+      horaFin: bloque.horaFin,
+    );
+    _horario.add(nuevo);
+    return nuevo;
+  }
+
+  BloqueHorario actualizarBloque(BloqueHorario bloque) {
+    final indice = _horario.indexWhere((b) => b.id == bloque.id);
+    if (indice == -1) throw StateError('Bloque no encontrado');
+    _horario[indice] = bloque;
+    return bloque;
+  }
+
+  void eliminarBloque(int id) {
+    _horario.removeWhere((b) => b.id == id);
+  }
+
+  ResumenInicio resumenInicio() {
+    final ahora = DateTime.now();
+    final hoyNombre = nombreDia(ahora);
+    final pendientes = actividadesPendientes();
+    final clases = listarHorario(dia: hoyNombre);
+    return ResumenInicio(
+      fecha: DateTime(ahora.year, ahora.month, ahora.day),
+      clasesHoy: clases,
+      actividadesPendientes: pendientes,
+      actividadesVencidas: 0,
+      recordatoriosSinLeer: 0,
+      avisosRecientes: const [],
+    );
+  }
+
+  List<BloqueHorario> _crearHorario() {
+    final hoy = nombreDia(DateTime.now());
+    return [
+      BloqueHorario(id: 1, curso: 'Cálculo Diferencial', aula: 'A-201', docente: 'Dr. Mamani', dia: hoy, horaInicio: '08:00', horaFin: '10:00'),
+      BloqueHorario(id: 2, curso: 'Programación Web', aula: 'Lab-3', docente: 'Ing. Flores', dia: hoy, horaInicio: '10:00', horaFin: '12:00'),
+      const BloqueHorario(id: 3, curso: 'Física I', aula: 'B-101', docente: 'Msc. Quispe', dia: 'Lunes', horaInicio: '07:00', horaFin: '09:00'),
+      const BloqueHorario(id: 4, curso: 'Estadística Aplicada', aula: 'A-105', docente: 'Dra. Condori', dia: 'Miércoles', horaInicio: '14:00', horaFin: '16:00'),
     ];
   }
 }

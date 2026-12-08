@@ -17,4 +17,6 @@ class Constantes {
   static const String rutaPerfil = '/auth/perfil/';
   static const String rutaLogout = '/auth/logout/';
   static const String rutaActividades = '/actividades/?pendientes=true';
+  static const String rutaInicio = '/inicio/';
+  static const String rutaHorario = '/horario/';
 }

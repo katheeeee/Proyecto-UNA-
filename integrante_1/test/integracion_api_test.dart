@@ -5,6 +5,8 @@ import 'package:integrante_1/core/almacen_sesion.dart';
 import 'package:integrante_1/features/auth/datos/mock_db.dart';
 import 'package:integrante_1/features/auth/providers/auth_provider.dart';
 import 'package:integrante_1/features/auth/repositorios/repositorio_auth_mock.dart';
+import 'package:integrante_1/features/horario/repositorios/repositorio_horario_mock.dart';
+import 'package:integrante_1/features/inicio/repositorios/repositorio_inicio_mock.dart';
 import 'package:integrante_1/main.dart';
 
 class _AlmacenSesionMemoria extends AlmacenSesion {
@@ -26,15 +28,21 @@ void main() {
     (tester) async {
       await initializeDateFormatting('es');
       final almacen = _AlmacenSesionMemoria();
-      final repositorio = RepositorioAuthMock(
-        db: MockDb(),
-        retraso: Duration.zero,
-      );
+      final db = MockDb();
+      final repositorio = RepositorioAuthMock(db: db, retraso: Duration.zero);
+      final repoInicio = RepositorioInicioMock(db: db);
+      final repoHorario = RepositorioHorarioMock(db: db);
       final auth = AuthProvider(repositorio, almacen);
       await auth.init();
 
       await tester.pumpWidget(
-        UNAPlusApp(almacen: almacen, auth: auth, repositorio: repositorio),
+        UNAPlusApp(
+          almacen: almacen,
+          auth: auth,
+          repositorio: repositorio,
+          repositorioInicio: repoInicio,
+          repositorioHorario: repoHorario,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -48,11 +56,11 @@ void main() {
       await tester.tap(find.text('Ingresar'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Resumen de actividades'), findsOneWidget);
+      expect(find.text('Resumen del día'), findsOneWidget);
       expect(find.textContaining('Hola, Ana'), findsOneWidget);
       expect(find.text('Resolver ejercicios de límites'), findsOneWidget);
-      expect(find.text('Para hoy'), findsOneWidget);
-      expect(find.text('Próximos 7 días'), findsOneWidget);
+      expect(find.text('Clases hoy'), findsOneWidget);
+      expect(find.text('Pendientes'), findsOneWidget);
     },
   );
 }
