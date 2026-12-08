@@ -71,9 +71,6 @@ class AuthProvider extends ChangeNotifier {
         contrasena: contrasena,
       );
       await _almacen.guardarToken(sesion.token);
-      if (sesion.refresh != null && sesion.refresh!.isNotEmpty) {
-        await _almacen.guardarRefresh(sesion.refresh!);
-      }
       _token = sesion.token;
       _usuario = sesion.usuario;
       _autenticado = true;
@@ -121,9 +118,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> cerrarSesion() async {
-    await _repositorio.cerrarSesion();
+    try {
+      await _repositorio.cerrarSesion();
+    } catch (_) {}
     await _almacen.eliminarToken();
-    await _almacen.eliminarRefresh();
     _token = null;
     _usuario = null;
     _autenticado = false;

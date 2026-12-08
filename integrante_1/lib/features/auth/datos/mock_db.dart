@@ -12,11 +12,11 @@ class MockDb {
   final Usuario usuarioPrueba = const Usuario(
     id: '1',
     nombreCompleto: 'Ana Quispe Mamani',
-    correo: 'estudiante@una.edu.pe',
+    correo: 'ana@est.unap.edu.pe',
     escuelaProfesional: 'Ingeniería de Sistemas',
   );
 
-  static const String contrasenaPrueba = '12345678';
+  static const String contrasenaPrueba = 'UnapDemo2026';
 
   final Map<String, Usuario> _usuarios = {};
   final Map<String, String> _contrasenas = {};
@@ -83,9 +83,7 @@ class MockDb {
 
   List<Actividad> actividadesPendientes() {
     final pendientes =
-        _actividades
-            .where((actividad) => actividad.estado == EstadoActividad.pendiente)
-            .toList()
+        _actividades.where((actividad) => actividad.esPendiente).toList()
           ..sort((a, b) => a.fechaEntrega.compareTo(b.fechaEntrega));
     return List.unmodifiable(pendientes);
   }
@@ -116,7 +114,7 @@ class MockDb {
         curso: 'Cálculo Diferencial',
         tipo: TipoActividad.tarea,
         fechaEntrega: enDia(0, 23, 59),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
       Actividad(
         id: 'a2',
@@ -124,23 +122,23 @@ class MockDb {
         curso: 'Física I',
         tipo: TipoActividad.evaluacion,
         fechaEntrega: enDia(1, 8),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
       Actividad(
         id: 'a3',
         titulo: 'Avance del trabajo grupal',
         curso: 'Estadística Aplicada',
-        tipo: TipoActividad.trabajoGrupal,
+        tipo: TipoActividad.actividad,
         fechaEntrega: enDia(2, 14),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
       Actividad(
         id: 'a4',
         titulo: 'Entrega del proyecto final',
         curso: 'Programación Web',
-        tipo: TipoActividad.proyecto,
+        tipo: TipoActividad.actividad,
         fechaEntrega: enDia(4, 18),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
       Actividad(
         id: 'a5',
@@ -148,7 +146,7 @@ class MockDb {
         curso: 'Química General',
         tipo: TipoActividad.tarea,
         fechaEntrega: enDia(6, 10),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
       Actividad(
         id: 'a6',
@@ -156,7 +154,7 @@ class MockDb {
         curso: 'Inglés Técnico',
         tipo: TipoActividad.evaluacion,
         fechaEntrega: enDia(9, 16),
-        estado: EstadoActividad.pendiente,
+        completada: false,
       ),
     ];
   }

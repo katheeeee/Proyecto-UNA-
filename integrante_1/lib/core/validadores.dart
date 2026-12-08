@@ -26,7 +26,7 @@ class Validadores {
       return error;
     }
     if (!valor!.trim().toLowerCase().endsWith(dominioInstitucional)) {
-      return 'Usa tu correo institucional (@est.unap.edu.pe)';
+      return 'Use su correo institucional (@est.unap.edu.pe).';
     }
     return null;
   }

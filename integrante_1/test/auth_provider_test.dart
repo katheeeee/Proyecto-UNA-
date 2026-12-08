@@ -33,13 +33,13 @@ void main() {
     await auth.init();
 
     final exito = await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     expect(exito, isTrue);
     expect(auth.autenticado, isTrue);
-    expect(auth.usuario?.correo, 'estudiante@una.edu.pe');
+    expect(auth.usuario?.correo, 'ana@est.unap.edu.pe');
     expect(await almacen.leerToken(), isNotNull);
   });
 
@@ -47,7 +47,7 @@ void main() {
     await auth.init();
 
     final exito = await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
+      correo: 'ana@est.unap.edu.pe',
       contrasena: 'incorrecta',
     );
 
@@ -61,7 +61,7 @@ void main() {
 
     final exito = await auth.registrar(
       nombreCompleto: 'Otra Persona',
-      correo: 'estudiante@una.edu.pe',
+      correo: 'ana@est.unap.edu.pe',
       escuelaProfesional: 'Ingeniería Civil',
       contrasena: '87654321',
     );
@@ -72,8 +72,8 @@ void main() {
 
   test('restaura la sesión desde el token guardado', () async {
     await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     final otroAuth = AuthProvider(
@@ -83,13 +83,13 @@ void main() {
     await otroAuth.init();
 
     expect(otroAuth.autenticado, isTrue);
-    expect(otroAuth.usuario?.correo, 'estudiante@una.edu.pe');
+    expect(otroAuth.usuario?.correo, 'ana@est.unap.edu.pe');
   });
 
   test('cerrar sesión elimina el token', () async {
     await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     await auth.cerrarSesion();

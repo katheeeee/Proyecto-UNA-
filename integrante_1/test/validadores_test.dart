@@ -12,11 +12,11 @@ void main() {
   test('registro rechaza correo de otro dominio', () {
     expect(
       Validadores.correoInstitucional('alumno@gmail.com'),
-      'Usa tu correo institucional (@est.unap.edu.pe)',
+      'Use su correo institucional (@est.unap.edu.pe).',
     );
   });
 
   test('login conserva la validación general de correo', () {
-    expect(Validadores.correo('estudiante@una.edu.pe'), isNull);
+    expect(Validadores.correo('ana@est.unap.edu.pe'), isNull);
   });
 }

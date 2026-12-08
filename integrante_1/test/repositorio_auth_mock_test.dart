@@ -14,19 +14,19 @@ void main() {
 
   test('inicia sesión con el usuario de prueba', () async {
     final sesion = await repositorio.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     expect(sesion.token, isNotEmpty);
-    expect(sesion.usuario.correo, 'estudiante@una.edu.pe');
+    expect(sesion.usuario.correo, 'ana@est.unap.edu.pe');
     expect(sesion.usuario.nombreCompleto, 'Ana Quispe Mamani');
   });
 
   test('rechaza credenciales incorrectas', () async {
     await expectLater(
       repositorio.iniciarSesion(
-        correo: 'estudiante@una.edu.pe',
+        correo: 'ana@est.unap.edu.pe',
         contrasena: 'incorrecta',
       ),
       throwsA(isA<ExcepcionAuth>()),
@@ -37,7 +37,7 @@ void main() {
     await expectLater(
       repositorio.registrar(
         nombreCompleto: 'Otra Persona',
-        correo: 'estudiante@una.edu.pe',
+        correo: 'ana@est.unap.edu.pe',
         escuelaProfesional: 'Ingeniería Civil',
         contrasena: '87654321',
       ),
@@ -64,8 +64,8 @@ void main() {
 
   test('actualiza el perfil del usuario autenticado', () async {
     await repositorio.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     final actualizado = await repositorio.actualizarPerfil(
@@ -80,17 +80,15 @@ void main() {
 
   test('devuelve 6 actividades pendientes ordenadas por fecha', () async {
     await repositorio.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     final actividades = await repositorio.obtenerActividadesPendientes();
 
     expect(actividades, hasLength(6));
     expect(
-      actividades.every(
-        (actividad) => actividad.estado == EstadoActividad.pendiente,
-      ),
+      actividades.every((actividad) => actividad.esPendiente),
       isTrue,
     );
     for (var i = 1; i < actividades.length; i++) {
@@ -103,8 +101,8 @@ void main() {
 
   test('restaura la sesión con un token válido', () async {
     final sesion = await repositorio.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
 
     final otroRepositorio = RepositorioAuthMock(
@@ -113,7 +111,7 @@ void main() {
     );
     final usuario = await otroRepositorio.restaurarSesion(sesion.token);
 
-    expect(usuario.correo, 'estudiante@una.edu.pe');
+    expect(usuario.correo, 'ana@est.unap.edu.pe');
   });
 
   test('rechaza un token inválido', () async {
@@ -126,24 +124,28 @@ void main() {
   test('serializa y deserializa modelos', () {
     final usuario = Usuario.fromJson({
       'id': 7,
-      'nombre_completo': 'Ana Quispe',
-      'correo': 'ana@una.edu.pe',
+      'nombre': 'Ana Quispe',
+      'correo': 'ana@est.unap.edu.pe',
       'escuela_profesional': 'Ingeniería de Sistemas',
+      'codigo': '20200001',
+      'rol': 'estudiante',
     });
     expect(usuario.id, '7');
-    expect(usuario.toJson()['nombre_completo'], 'Ana Quispe');
+    expect(usuario.nombreCompleto, 'Ana Quispe');
+    expect(usuario.toJson()['nombre'], 'Ana Quispe');
 
     final actividad = Actividad.fromJson({
       'id': 'a1',
       'titulo': 'Tarea',
       'curso': 'Curso',
-      'tipo': 'trabajo_grupal',
+      'tipo': 'actividad',
       'fecha_entrega': '2026-11-10T14:30:00.000',
-      'estado': 'pendiente',
+      'completada': false,
+      'descripcion': 'x',
     });
 
-    expect(actividad.tipo, TipoActividad.trabajoGrupal);
+    expect(actividad.tipo, TipoActividad.actividad);
     expect(actividad.fechaEntrega.hour, 14);
-    expect(actividad.toJson()['tipo'], 'trabajo_grupal');
+    expect(actividad.toJson()['completada'], false);
   });
 }

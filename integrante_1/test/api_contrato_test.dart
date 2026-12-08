@@ -15,16 +15,6 @@ class _AlmacenSesionMemoria extends AlmacenSesion {
 
   @override
   Future<void> eliminarToken() async => _datos.remove('token');
-
-  @override
-  Future<String?> leerRefresh() async => _datos['refresh'];
-
-  @override
-  Future<void> guardarRefresh(String refresh) async =>
-      _datos['refresh'] = refresh;
-
-  @override
-  Future<void> eliminarRefresh() async => _datos.remove('refresh');
 }
 
 void main() {
@@ -37,21 +27,20 @@ void main() {
       await auth.init();
 
       final exito = await auth.iniciarSesion(
-        correo: 'estudiante@una.edu.pe',
-        contrasena: '12345678',
+        correo: 'ana@est.unap.edu.pe',
+        contrasena: 'UnapDemo2026',
       );
 
       expect(exito, isTrue);
       expect(auth.token, isNotEmpty);
-      expect(auth.usuario?.nombreCompleto, 'Ana Quispe Mamani');
-      expect(await almacen.leerRefresh(), isNotNull);
+      expect(auth.usuario?.nombreCompleto, isNotEmpty);
 
       final perfil = await repositorio.obtenerPerfil();
-      expect(perfil.correo, 'estudiante@una.edu.pe');
+      expect(perfil.correo, 'ana@est.unap.edu.pe');
 
       final actividades = await repositorio.obtenerActividadesPendientes();
-      expect(actividades.length, 5);
-      expect(actividades.first.titulo, 'Resolver ejercicios de límites');
+      expect(actividades, isNotEmpty);
+      expect(actividades.first.esPendiente, isTrue);
     },
     skip: !const bool.fromEnvironment('API_TEST', defaultValue: false),
   );

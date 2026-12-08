@@ -1,8 +1,7 @@
 enum TipoActividad {
   tarea('tarea'),
   evaluacion('evaluacion'),
-  trabajoGrupal('trabajo_grupal'),
-  proyecto('proyecto');
+  actividad('actividad');
 
   const TipoActividad(this.valorApi);
 
@@ -16,23 +15,6 @@ enum TipoActividad {
   }
 }
 
-enum EstadoActividad {
-  pendiente('pendiente'),
-  entregada('entregada'),
-  vencida('vencida');
-
-  const EstadoActividad(this.valorApi);
-
-  final String valorApi;
-
-  static EstadoActividad desdeApi(String valor) {
-    return EstadoActividad.values.firstWhere(
-      (estado) => estado.valorApi == valor,
-      orElse: () => EstadoActividad.pendiente,
-    );
-  }
-}
-
 class Actividad {
   const Actividad({
     required this.id,
@@ -40,7 +22,8 @@ class Actividad {
     required this.curso,
     required this.tipo,
     required this.fechaEntrega,
-    required this.estado,
+    required this.completada,
+    this.descripcion = '',
   });
 
   final String id;
@@ -48,9 +31,10 @@ class Actividad {
   final String curso;
   final TipoActividad tipo;
   final DateTime fechaEntrega;
-  final EstadoActividad estado;
+  final bool completada;
+  final String descripcion;
 
-  bool get esPendiente => estado == EstadoActividad.pendiente;
+  bool get esPendiente => !completada;
 
   factory Actividad.fromJson(Map<String, dynamic> json) {
     return Actividad(
@@ -60,7 +44,8 @@ class Actividad {
       tipo: TipoActividad.desdeApi('${json['tipo'] ?? 'tarea'}'),
       fechaEntrega:
           DateTime.tryParse('${json['fecha_entrega'] ?? ''}') ?? DateTime.now(),
-      estado: EstadoActividad.desdeApi('${json['estado'] ?? 'pendiente'}'),
+      completada: json['completada'] == true,
+      descripcion: '${json['descripcion'] ?? ''}',
     );
   }
 
@@ -71,7 +56,8 @@ class Actividad {
       'curso': curso,
       'tipo': tipo.valorApi,
       'fecha_entrega': fechaEntrega.toIso8601String(),
-      'estado': estado.valorApi,
+      'completada': completada,
+      'descripcion': descripcion,
     };
   }
 
@@ -84,11 +70,12 @@ class Actividad {
             other.curso == curso &&
             other.tipo == tipo &&
             other.fechaEntrega == fechaEntrega &&
-            other.estado == estado;
+            other.completada == completada &&
+            other.descripcion == descripcion;
   }
 
   @override
   int get hashCode {
-    return Object.hash(id, titulo, curso, tipo, fechaEntrega, estado);
+    return Object.hash(id, titulo, curso, tipo, fechaEntrega, completada, descripcion);
   }
 }

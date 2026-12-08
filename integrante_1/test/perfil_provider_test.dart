@@ -21,14 +21,14 @@ void main() {
     auth = AuthProvider(repositorio, AlmacenSesion());
     perfil = PerfilProvider(repositorio, auth);
     await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
   });
 
   test('expone el usuario autenticado', () {
     expect(perfil.usuario, isNotNull);
-    expect(perfil.usuario?.correo, 'estudiante@una.edu.pe');
+    expect(perfil.usuario?.correo, 'ana@est.unap.edu.pe');
   });
 
   test('actualiza el perfil y sincroniza el usuario de auth', () async {

@@ -43,7 +43,7 @@ void main() {
 
     await tester.enterText(
       find.byType(TextFormField).at(0),
-      'estudiante@una.edu.pe',
+      'ana@est.unap.edu.pe',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'incorrecta');
 

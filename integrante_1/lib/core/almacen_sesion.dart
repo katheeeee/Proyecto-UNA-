@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class AlmacenSesion {
   static const String _claveToken = 'unaplus_token';
-  static const String _claveRefresh = 'unaplus_refresh';
 
   final FlutterSecureStorage _seguro = const FlutterSecureStorage();
   bool _usarRespaldo = false;
@@ -17,12 +16,6 @@ class AlmacenSesion {
   Future<void> guardarToken(String token) => _guardar(_claveToken, token);
 
   Future<void> eliminarToken() => _eliminar(_claveToken);
-
-  Future<String?> leerRefresh() => _leer(_claveRefresh);
-
-  Future<void> guardarRefresh(String refresh) => _guardar(_claveRefresh, refresh);
-
-  Future<void> eliminarRefresh() => _eliminar(_claveRefresh);
 
   Future<String?> _leer(String clave) async {
     if (!_usarRespaldo) {

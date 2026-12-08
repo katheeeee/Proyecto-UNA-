@@ -18,16 +18,6 @@ class _AlmacenSesionMemoria extends AlmacenSesion {
 
   @override
   Future<void> eliminarToken() async => _datos.remove('token');
-
-  @override
-  Future<String?> leerRefresh() async => _datos['refresh'];
-
-  @override
-  Future<void> guardarRefresh(String refresh) async =>
-      _datos['refresh'] = refresh;
-
-  @override
-  Future<void> eliminarRefresh() async => _datos.remove('refresh');
 }
 
 void main() {
@@ -52,9 +42,9 @@ void main() {
 
       await tester.enterText(
         find.byType(TextFormField).at(0),
-        'estudiante@una.edu.pe',
+        'ana@est.unap.edu.pe',
       );
-      await tester.enterText(find.byType(TextFormField).at(1), '12345678');
+      await tester.enterText(find.byType(TextFormField).at(1), 'UnapDemo2026');
       await tester.tap(find.text('Ingresar'));
       await tester.pumpAndSettle();
 

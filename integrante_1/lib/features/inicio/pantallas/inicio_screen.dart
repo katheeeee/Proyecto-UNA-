@@ -156,10 +156,8 @@ class _InicioScreenState extends State<InicioScreen> {
     switch (tipo) {
       case TipoActividad.evaluacion:
         return 'Evaluación';
-      case TipoActividad.trabajoGrupal:
-        return 'Trabajo grupal';
-      case TipoActividad.proyecto:
-        return 'Proyecto';
+      case TipoActividad.actividad:
+        return 'Actividad';
       case TipoActividad.tarea:
         return 'Tarea';
     }

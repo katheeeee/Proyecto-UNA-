@@ -23,7 +23,7 @@ class RepositorioAuthApi implements RepositorioAuth {
         Constantes.rutaLogin,
         data: {
           'correo': correo.trim().toLowerCase(),
-          'password': contrasena,
+          'contrasena': contrasena,
         },
       );
       return Sesion.fromJson(_mapa(respuesta.data));
@@ -48,10 +48,10 @@ class RepositorioAuthApi implements RepositorioAuth {
       await _cliente.dio.post<Map<String, dynamic>>(
         Constantes.rutaRegistro,
         data: {
-          'nombre_completo': nombreCompleto.trim(),
+          'nombre': nombreCompleto.trim(),
           'correo': correo.trim().toLowerCase(),
           'escuela_profesional': escuelaProfesional.trim(),
-          'password': contrasena,
+          'contrasena': contrasena,
         },
       );
     } on DioException catch (error) {
@@ -95,10 +95,10 @@ class RepositorioAuthApi implements RepositorioAuth {
     required String escuelaProfesional,
   }) async {
     try {
-      final respuesta = await _cliente.dio.put<Map<String, dynamic>>(
+      final respuesta = await _cliente.dio.patch<Map<String, dynamic>>(
         Constantes.rutaPerfil,
         data: {
-          'nombre_completo': nombreCompleto.trim(),
+          'nombre': nombreCompleto.trim(),
           'escuela_profesional': escuelaProfesional.trim(),
         },
       );
@@ -125,7 +125,15 @@ class RepositorioAuthApi implements RepositorioAuth {
   }
 
   @override
-  Future<void> cerrarSesion() async {}
+  Future<void> cerrarSesion() async {
+    try {
+      await _cliente.dio.post<void>(Constantes.rutaLogout);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 401) {
+        throw _convertir(error);
+      }
+    }
+  }
 
   Map<String, dynamic> _mapa(Object? datos) {
     if (datos is Map<String, dynamic>) {

@@ -26,8 +26,8 @@ void main() {
     auth = AuthProvider(repositorio, AlmacenSesion());
     perfil = PerfilProvider(repositorio, auth);
     await auth.iniciarSesion(
-      correo: 'estudiante@una.edu.pe',
-      contrasena: '12345678',
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
     );
     router = GoRouter(
       initialLocation: '/perfil',
@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ana Quispe Mamani'), findsOneWidget);
-    expect(find.text('estudiante@una.edu.pe'), findsWidgets);
+    expect(find.text('ana@est.unap.edu.pe'), findsWidgets);
     expect(find.text('Ingeniería de Sistemas'), findsOneWidget);
   });
 
