@@ -51,6 +51,7 @@ class RepositorioAuthMock implements RepositorioAuth {
     required String correo,
     required String escuelaProfesional,
     required String contrasena,
+    String telefono = '',
   }) async {
     await _esperar();
     if (nombreCompleto.trim().isEmpty ||

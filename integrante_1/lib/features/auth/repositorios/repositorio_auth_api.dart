@@ -21,10 +21,7 @@ class RepositorioAuthApi implements RepositorioAuth {
     try {
       final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
         Constantes.rutaLogin,
-        data: {
-          'correo': correo.trim().toLowerCase(),
-          'contrasena': contrasena,
-        },
+        data: {'correo': correo.trim().toLowerCase(), 'contrasena': contrasena},
       );
       return Sesion.fromJson(_mapa(respuesta.data));
     } on DioException catch (error) {
@@ -43,16 +40,21 @@ class RepositorioAuthApi implements RepositorioAuth {
     required String correo,
     required String escuelaProfesional,
     required String contrasena,
+    String telefono = '',
   }) async {
     try {
+      final datos = <String, dynamic>{
+        'nombre': nombreCompleto.trim(),
+        'correo': correo.trim().toLowerCase(),
+        'escuela_profesional': escuelaProfesional.trim(),
+        'contrasena': contrasena,
+      };
+      if (telefono.trim().isNotEmpty) {
+        datos['telefono'] = telefono.trim();
+      }
       await _cliente.dio.post<Map<String, dynamic>>(
         Constantes.rutaRegistro,
-        data: {
-          'nombre': nombreCompleto.trim(),
-          'correo': correo.trim().toLowerCase(),
-          'escuela_profesional': escuelaProfesional.trim(),
-          'contrasena': contrasena,
-        },
+        data: datos,
       );
     } on DioException catch (error) {
       throw _convertir(error);
@@ -112,7 +114,7 @@ class RepositorioAuthApi implements RepositorioAuth {
   Future<List<Actividad>> obtenerActividadesPendientes() async {
     try {
       final respuesta = await _cliente.dio.get<List<dynamic>>(
-        Constantes.rutaActividades,
+        Constantes.rutaActividadesPendientes,
       );
       final datos = respuesta.data ?? const <dynamic>[];
       return datos

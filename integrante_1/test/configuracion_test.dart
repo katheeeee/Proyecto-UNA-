@@ -7,7 +7,8 @@ void main() {
     expect(Constantes.usarDatosMock, isFalse);
     expect(Constantes.longitudMinimaContrasena, 8);
     expect(Constantes.apiBaseUrl, isNotEmpty);
-    expect(TemaApp.claro.useMaterial3, isTrue);
-    expect(TemaApp.claro.colorScheme.primary, isNotNull);
+    expect(TemaApp.verdePrincipal, isNotNull);
+    expect(TemaApp.verdeOscuro, isNotNull);
+    expect(TemaApp.crema, isNotNull);
   });
 }

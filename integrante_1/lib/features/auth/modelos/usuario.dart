@@ -70,6 +70,13 @@ class Usuario {
 
   @override
   int get hashCode {
-    return Object.hash(id, nombreCompleto, correo, escuelaProfesional, codigo, rol);
+    return Object.hash(
+      id,
+      nombreCompleto,
+      correo,
+      escuelaProfesional,
+      codigo,
+      rol,
+    );
   }
 }

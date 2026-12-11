@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:http_parser/http_parser.dart';
 
 import '../../../core/cliente_dio.dart';
 import '../../../core/constantes.dart';
 import '../../auth/repositorios/excepcion_auth.dart';
+import '../modelos/bloque_detectado.dart';
 import '../modelos/bloque_horario.dart';
 import 'repositorio_horario.dart';
 
@@ -66,6 +68,74 @@ class RepositorioHorarioApi implements RepositorioHorario {
     }
   }
 
+  @override
+  Future<ResultadoAnalisisHorario> analizarFoto({
+    required List<int> bytes,
+    required String nombreArchivo,
+    String? tipoContenido,
+  }) async {
+    try {
+      final form = FormData.fromMap({
+        'imagen': MultipartFile.fromBytes(
+          bytes,
+          filename: nombreArchivo,
+          contentType: _mediaType(tipoContenido, nombreArchivo),
+        ),
+      });
+      final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaHorarioAnalizarFoto,
+        data: form,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return ResultadoAnalisisHorario.fromJson(_mapa(respuesta.data));
+    } on DioException catch (e) {
+      throw _convertir(e);
+    }
+  }
+
+  @override
+  Future<List<BloqueHorario>> guardarBloques(
+    List<BloqueDetectado> bloques,
+  ) async {
+    try {
+      final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaHorarioBloques,
+        data: {'bloques': bloques.map((e) => e.toJson()).toList()},
+      );
+      final datos = _mapa(respuesta.data)['bloques'];
+      if (datos is List) {
+        return datos
+            .whereType<Map>()
+            .map((e) => BloqueHorario.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+      }
+      return const [];
+    } on DioException catch (e) {
+      throw _convertir(e);
+    }
+  }
+
+  MediaType? _mediaType(String? tipoContenido, String nombre) {
+    final tipo = (tipoContenido ?? '').toLowerCase().trim();
+    if (tipo.contains('/')) {
+      final partes = tipo.split('/');
+      if (partes.length == 2 && partes[0].isNotEmpty && partes[1].isNotEmpty) {
+        return MediaType(partes[0], partes[1]);
+      }
+    }
+    final n = nombre.toLowerCase();
+    if (n.endsWith('.png')) {
+      return MediaType('image', 'png');
+    }
+    if (n.endsWith('.webp')) {
+      return MediaType('image', 'webp');
+    }
+    if (n.endsWith('.jpg') || n.endsWith('.jpeg')) {
+      return MediaType('image', 'jpeg');
+    }
+    return null;
+  }
+
   Map<String, dynamic> _mapa(Object? datos) {
     if (datos is Map<String, dynamic>) return datos;
     if (datos is Map) return Map<String, dynamic>.from(datos);
@@ -102,6 +172,14 @@ class RepositorioHorarioApi implements RepositorioHorario {
       return const ExcepcionAuth(
         'La sesión expiró, vuelve a iniciar sesión',
         codigo: 'no_autorizado',
+      );
+    }
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      return const ExcepcionAuth(
+        'La conexión tardó demasiado. Verifica tu internet e inténtalo de nuevo.',
+        codigo: 'timeout',
       );
     }
     if (codigo == null) {

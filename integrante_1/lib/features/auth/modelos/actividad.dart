@@ -61,6 +61,16 @@ class Actividad {
     };
   }
 
+  Map<String, dynamic> toJsonCrear() {
+    return {
+      'titulo': titulo,
+      'curso': curso,
+      'tipo': tipo.valorApi,
+      'fecha_entrega': fechaEntrega.toUtc().toIso8601String(),
+      'descripcion': descripcion,
+    };
+  }
+
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
@@ -76,6 +86,14 @@ class Actividad {
 
   @override
   int get hashCode {
-    return Object.hash(id, titulo, curso, tipo, fechaEntrega, completada, descripcion);
+    return Object.hash(
+      id,
+      titulo,
+      curso,
+      tipo,
+      fechaEntrega,
+      completada,
+      descripcion,
+    );
   }
 }

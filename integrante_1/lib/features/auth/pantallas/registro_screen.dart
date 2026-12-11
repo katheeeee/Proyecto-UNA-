@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../core/rutas.dart';
 import '../../../core/tema.dart';
 import '../../../core/validadores.dart';
+import '../../../core/widgets/logo_una_plus.dart';
+import '../../../core/widgets/onda_superior.dart';
 import '../providers/auth_provider.dart';
 
 class RegistroScreen extends StatefulWidget {
@@ -18,7 +20,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nombreController = TextEditingController();
   final _correoController = TextEditingController();
-  final _escuelaController = TextEditingController();
+  final _telefonoController = TextEditingController();
   final _contrasenaController = TextEditingController();
   final _confirmarController = TextEditingController();
   bool _ocultarContrasena = true;
@@ -28,7 +30,7 @@ class _RegistroScreenState extends State<RegistroScreen> {
   void dispose() {
     _nombreController.dispose();
     _correoController.dispose();
-    _escuelaController.dispose();
+    _telefonoController.dispose();
     _contrasenaController.dispose();
     _confirmarController.dispose();
     super.dispose();
@@ -39,40 +41,29 @@ class _RegistroScreenState extends State<RegistroScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-
     final auth = context.read<AuthProvider>();
     final exito = await auth.registrar(
       nombreCompleto: _nombreController.text,
       correo: _correoController.text,
-      escuelaProfesional: _escuelaController.text,
+      escuelaProfesional: 'No especificada',
       contrasena: _contrasenaController.text,
+      telefono: _telefonoController.text.trim(),
     );
-
-    if (!mounted) {
+    if (!mounted || !exito) {
+      if (mounted) {
+        final mensaje = context.read<AuthProvider>().error;
+        if (mensaje != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(mensaje)));
+        }
+      }
       return;
     }
-
-    if (exito) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Registro exitoso. Ahora inicia sesión.'),
-          ),
-        );
-      context.go(RutasApp.login);
-      return;
-    }
-
-    final mensaje = auth.error;
-    if (mensaje != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(mensaje)));
-    }
+    context.go(RutasApp.bienvenida);
   }
 
-  void _volver() {
+  void _irALogin() {
     context.read<AuthProvider>().limpiarError();
     context.go(RutasApp.login);
   }
@@ -80,162 +71,215 @@ class _RegistroScreenState extends State<RegistroScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Crear cuenta')),
+      backgroundColor: TemaApp.blanco,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Registro de estudiante',
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Completa tus datos para crear tu cuenta UNA+.',
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: TemaApp.textoSecundario),
-                        ),
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _nombreController,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Nombre completo',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (valor) => Validadores.obligatorio(
-                            valor,
-                            campo: 'tu nombre completo',
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: IntrinsicHeight(
+                  child: Column(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        color: TemaApp.blanco,
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 10),
+                        child: const Center(
+                          child: LogoUnaPlus(
+                            color: TemaApp.verdeOscuro,
+                            tamanoIcono: 58,
+                            tamanoTexto: 32,
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _correoController,
-                          keyboardType: TextInputType.emailAddress,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.email],
-                          decoration: const InputDecoration(
-                            labelText: 'Correo institucional',
-                            helperText: 'Solo correos @est.unap.edu.pe',
-                            prefixIcon: Icon(Icons.mail_outline),
-                          ),
-                          validator: Validadores.correoInstitucional,
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _escuelaController,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Escuela profesional',
-                            prefixIcon: Icon(Icons.school_outlined),
-                          ),
-                          validator: (valor) => Validadores.obligatorio(
-                            valor,
-                            campo: 'tu escuela profesional',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _contrasenaController,
-                          obscureText: _ocultarContrasena,
-                          textInputAction: TextInputAction.next,
-                          autofillHints: const [AutofillHints.newPassword],
-                          decoration: InputDecoration(
-                            labelText: 'Contraseña',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _ocultarContrasena = !_ocultarContrasena;
-                                });
-                              },
-                              tooltip: _ocultarContrasena
-                                  ? 'Mostrar contraseña'
-                                  : 'Ocultar contraseña',
-                              icon: Icon(
-                                _ocultarContrasena
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: Validadores.contrasena,
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _confirmarController,
-                          obscureText: _ocultarConfirmacion,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _enviar(),
-                          decoration: InputDecoration(
-                            labelText: 'Confirmar contraseña',
-                            prefixIcon: const Icon(Icons.lock_reset_outlined),
-                            suffixIcon: IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _ocultarConfirmacion = !_ocultarConfirmacion;
-                                });
-                              },
-                              tooltip: _ocultarConfirmacion
-                                  ? 'Mostrar contraseña'
-                                  : 'Ocultar contraseña',
-                              icon: Icon(
-                                _ocultarConfirmacion
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                              ),
-                            ),
-                          ),
-                          validator: (valor) => Validadores.confirmarContrasena(
-                            valor,
-                            _contrasenaController.text,
-                          ),
-                        ),
-                        if (auth.error != null) ...[
-                          const SizedBox(height: 14),
-                          _MensajeError(mensaje: auth.error!),
-                        ],
-                        const SizedBox(height: 20),
-                        FilledButton(
-                          onPressed: auth.procesando ? null : _enviar,
-                          child: auth.procesando
-                              ? const SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.4,
-                                    color: Colors.white,
+                      ),
+                      Expanded(
+                        child: ClipPath(
+                          clipper: OndaSuperiorClipper(),
+                          child: Container(
+                            width: double.infinity,
+                            color: TemaApp.verdePrincipal,
+                            padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Registro',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .headlineSmall
+                                        ?.copyWith(
+                                          color: TemaApp.cremaLogo,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                   ),
-                                )
-                              : const Text('Registrarme'),
+                                  const SizedBox(height: 20),
+                                  TextFormField(
+                                    controller: _nombreController,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Nombre completo',
+                                      prefixIcon: Icon(Icons.person_outline),
+                                    ),
+                                    validator: (v) => Validadores.obligatorio(
+                                      v,
+                                      campo: 'tu nombre completo',
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _correoController,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [AutofillHints.email],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Correo',
+                                      prefixIcon: Icon(Icons.mail_outline),
+                                    ),
+                                    validator: Validadores.correo,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _telefonoController,
+                                    keyboardType: TextInputType.phone,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Teléfono',
+                                      prefixIcon: Icon(Icons.phone_outlined),
+                                      prefixText: '+51 ',
+                                    ),
+                                    validator: Validadores.telefono,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _contrasenaController,
+                                    obscureText: _ocultarContrasena,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [
+                                      AutofillHints.newPassword,
+                                    ],
+                                    decoration: InputDecoration(
+                                      labelText: 'Contraseña',
+                                      prefixIcon: const Icon(
+                                        Icons.lock_outline,
+                                      ),
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(
+                                          () => _ocultarContrasena =
+                                              !_ocultarContrasena,
+                                        ),
+                                        icon: Icon(
+                                          _ocultarContrasena
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: Validadores.contrasena,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _confirmarController,
+                                    obscureText: _ocultarConfirmacion,
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) => _enviar(),
+                                    decoration: InputDecoration(
+                                      labelText: 'Confirmar contraseña',
+                                      prefixIcon: const Icon(
+                                        Icons.lock_reset_outlined,
+                                      ),
+                                      suffixIcon: IconButton(
+                                        onPressed: () => setState(
+                                          () => _ocultarConfirmacion =
+                                              !_ocultarConfirmacion,
+                                        ),
+                                        icon: Icon(
+                                          _ocultarConfirmacion
+                                              ? Icons.visibility_outlined
+                                              : Icons.visibility_off_outlined,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: (v) =>
+                                        Validadores.confirmarContrasena(
+                                          v,
+                                          _contrasenaController.text,
+                                        ),
+                                  ),
+                                  if (auth.error != null) ...[
+                                    const SizedBox(height: 14),
+                                    _MensajeError(mensaje: auth.error!),
+                                  ],
+                                  const SizedBox(height: 20),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton(
+                                      onPressed: auth.procesando
+                                          ? null
+                                          : _enviar,
+                                      child: auth.procesando
+                                          ? const SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.4,
+                                                color: TemaApp.crema,
+                                              ),
+                                            )
+                                          : const Text('Continuar'),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text(
+                                        '¿Ya tienes cuenta?',
+                                        style: TextStyle(
+                                          color: TemaApp.cremaLogo,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      SizedBox(
+                                        height: 38,
+                                        child: OutlinedButton(
+                                          onPressed: auth.procesando
+                                              ? null
+                                              : _irALogin,
+                                          style: OutlinedButton.styleFrom(
+                                            backgroundColor: TemaApp.crema,
+                                            foregroundColor:
+                                                TemaApp.verdeOscuro,
+                                            side: const BorderSide(
+                                              color: TemaApp.crema,
+                                            ),
+                                            minimumSize: const Size(0, 38),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 18,
+                                            ),
+                                          ),
+                                          child: const Text('Inicia sesión'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        TextButton(
-                          onPressed: auth.procesando ? null : _volver,
-                          child: const Text('Ya tengo una cuenta'),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -244,7 +288,6 @@ class _RegistroScreenState extends State<RegistroScreen> {
 
 class _MensajeError extends StatelessWidget {
   const _MensajeError({required this.mensaje});
-
   final String mensaje;
 
   @override
@@ -252,23 +295,18 @@ class _MensajeError extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.errorContainer,
+        color: const Color(0xFFFFECEC),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.error_outline,
-            size: 20,
-            color: Theme.of(context).colorScheme.onErrorContainer,
-          ),
-          const SizedBox(width: 8),
+          const Icon(Icons.error_outline, color: Color(0xFFB83A3A), size: 20),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               mensaje,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onErrorContainer,
-              ),
+              style: const TextStyle(color: Color(0xFF8F1F1F), fontSize: 13),
             ),
           ),
         ],

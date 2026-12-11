@@ -1,32 +1,107 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/notificaciones/notificaciones_service.dart';
 import '../../../core/rutas.dart';
 import '../../../core/tema.dart';
+import '../../../core/widgets/avatar_iniciales.dart';
+import '../../../core/widgets/campana_avisos.dart';
+import '../../actividades/providers/actividades_provider.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../modelos/bloque_horario.dart';
 import '../providers/horario_provider.dart';
+import '../../inicio/providers/inicio_provider.dart';
 
 class HorarioScreen extends StatefulWidget {
-  const HorarioScreen({super.key, this.notificaciones});
-
-  final NotificacionesService? notificaciones;
+  const HorarioScreen({super.key});
 
   @override
   State<HorarioScreen> createState() => _HorarioScreenState();
 }
 
 class _HorarioScreenState extends State<HorarioScreen> {
-  late final NotificacionesService _notificaciones;
+  late DateTime _mesVisible;
+  late DateTime _diaSeleccionado;
+
+  static const List<String> _dias = [
+    'Lunes',
+    'Martes',
+    'Miércoles',
+    'Jueves',
+    'Viernes',
+    'Sábado',
+    'Domingo',
+  ];
 
   @override
   void initState() {
     super.initState();
-    _notificaciones = widget.notificaciones ?? NotificacionesService();
+    final ahora = DateTime.now();
+    _diaSeleccionado = DateTime(ahora.year, ahora.month, ahora.day);
+    _mesVisible = DateTime(ahora.year, ahora.month);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<HorarioProvider>().cargar();
+      if (!mounted) return;
+      context.read<HorarioProvider>().cargar();
+      context.read<ActividadesProvider>().cargar();
+      context.read<InicioProvider>().cargar();
     });
+  }
+
+  bool _mismoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  String _nombreDia(DateTime fecha) => _dias[fecha.weekday - 1];
+
+  List<BloqueHorario> _clasesDelDia(HorarioProvider provider, DateTime dia) {
+    final nombre = _nombreDia(dia);
+    final lista = provider.bloques.where((b) => b.dia == nombre).toList()
+      ..sort((a, b) => a.horaInicio.compareTo(b.horaInicio));
+    return lista;
+  }
+
+  bool _tieneClases(HorarioProvider provider, DateTime dia) {
+    final nombre = _nombreDia(dia);
+    return provider.bloques.any((b) => b.dia == nombre);
+  }
+
+  bool _tieneEntregas(ActividadesProvider acts, DateTime dia) {
+    return acts.actividades.any(
+      (a) => _mismoDia(a.fechaEntrega.toLocal(), dia),
+    );
+  }
+
+  Future<void> _seleccionarMes() async {
+    final seleccionado = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => _DialogoMesAnio(inicial: _mesVisible),
+    );
+    if (seleccionado == null) return;
+    setState(() {
+      _mesVisible = DateTime(seleccionado.year, seleccionado.month);
+      if (_diaSeleccionado.year != _mesVisible.year ||
+          _diaSeleccionado.month != _mesVisible.month) {
+        _diaSeleccionado = DateTime(_mesVisible.year, _mesVisible.month, 1);
+      }
+    });
+  }
+
+  String _estadoClase(BloqueHorario b, DateTime dia) {
+    final hoy = DateTime.now();
+    if (!_mismoDia(dia, hoy)) return 'Programada';
+    final ahora = TimeOfDay.now();
+    final minAhora = ahora.hour * 60 + ahora.minute;
+    int parse(String h) {
+      final p = h.split(':');
+      return (int.tryParse(p[0]) ?? 0) * 60 +
+          (int.tryParse(p.length > 1 ? p[1] : '0') ?? 0);
+    }
+
+    final ini = parse(b.horaInicio);
+    final fin = parse(b.horaFin);
+    if (minAhora >= ini && minAhora < fin) return 'En curso';
+    if (minAhora < ini) return 'Próxima';
+    return 'Finalizada';
   }
 
   void _mensaje(String texto) {
@@ -34,35 +109,6 @@ class _HorarioScreenState extends State<HorarioScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(texto)));
-  }
-
-  Future<void> _toggleRecordatorio(BloqueHorario bloque) async {
-    final provider = context.read<HorarioProvider>();
-    final activo = provider.recordatorioActivo(bloque.id);
-    try {
-      if (activo) {
-        await _notificaciones.desactivarRecordatorio(bloque.id);
-        provider.marcarRecordatorio(bloque.id, false);
-        _mensaje('Recordatorio desactivado');
-        return;
-      }
-      final permiso = await _notificaciones.solicitarPermiso();
-      if (!permiso) {
-        _mensaje('Debes permitir las notificaciones en tu dispositivo');
-        return;
-      }
-      await _notificaciones.activarRecordatorio(
-        id: bloque.id,
-        curso: bloque.curso,
-        aula: bloque.aula,
-        dia: bloque.dia,
-        horaInicio: bloque.horaInicio,
-      );
-      provider.marcarRecordatorio(bloque.id, true);
-      _mensaje('Notificación programada para ${bloque.curso}');
-    } catch (e) {
-      _mensaje('No se pudo programar: $e');
-    }
   }
 
   Future<void> _confirmarEliminar(BloqueHorario bloque) async {
@@ -89,116 +135,290 @@ class _HorarioScreenState extends State<HorarioScreen> {
     if (confirmar != true || !mounted) return;
     final ok = await context.read<HorarioProvider>().eliminar(bloque.id);
     if (!mounted) return;
-    _mensaje(ok ? 'Clase eliminada' : (context.read<HorarioProvider>().error ?? 'No se pudo eliminar'));
+    _mensaje(
+      ok
+          ? 'Clase eliminada'
+          : (context.read<HorarioProvider>().error ?? 'No se pudo eliminar'),
+    );
+  }
+
+  Future<void> _toggleRecordatorio(BloqueHorario bloque) async {
+    final provider = context.read<HorarioProvider>();
+    try {
+      if (provider.recordatorioActivo(bloque.id)) {
+        await provider.desactivarRecordatorio(bloque.id);
+        _mensaje('Recordatorio desactivado');
+        return;
+      }
+      if (!await provider.activarRecordatorio(bloque)) {
+        _mensaje('Debes permitir las notificaciones en tu dispositivo');
+        return;
+      }
+      _mensaje('Notificación programada para ${bloque.curso}');
+    } catch (e) {
+      _mensaje('No se pudo programar: $e');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<HorarioProvider>();
-    final bloques = provider.bloquesDelDia;
+    final auth = context.watch<AuthProvider>();
+    final horario = context.watch<HorarioProvider>();
+    final acts = context.watch<ActividadesProvider>();
+    final inicio = context.watch<InicioProvider>();
+    final nombre = auth.usuario?.nombreCompleto ?? 'estudiante';
+    final hayAvisos =
+        (inicio.resumen?.recordatoriosSinLeer ?? 0) > 0 ||
+        (inicio.resumen?.avisosRecientes.isNotEmpty ?? false);
+    final clases = _clasesDelDia(horario, _diaSeleccionado);
+    final mesLabel = DateFormat('MMMM y', 'es_PE').format(_mesVisible);
+    final mesCapitalizado = mesLabel.isEmpty
+        ? mesLabel
+        : '${mesLabel[0].toUpperCase()}${mesLabel.substring(1)}';
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mi horario'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar horario',
-            icon: const Icon(Icons.refresh),
-            onPressed: provider.cargando ? null : () => context.read<HorarioProvider>().cargar(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => context.push(RutasApp.horarioNuevo),
-        tooltip: 'Agregar clase',
-        child: const Icon(Icons.add),
-      ),
-      body: Column(
-        children: [
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Organiza tu semana académica',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: HorarioProvider.dias.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final dia = HorarioProvider.dias[index];
-                final seleccionado = provider.diaSeleccionado == dia;
-                return ChoiceChip(
-                  label: Text(dia),
-                  selected: seleccionado,
-                  onSelected: (_) => context.read<HorarioProvider>().seleccionarDia(dia),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(child: _contenido(provider, bloques)),
-        ],
-      ),
-    );
-  }
-
-  Widget _contenido(HorarioProvider provider, List<BloqueHorario> bloques) {
-    if (provider.cargando && provider.bloques.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (provider.error != null && provider.bloques.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      backgroundColor: TemaApp.fondoMenta,
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: () => context.read<HorarioProvider>().cargar(),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
             children: [
-              const Icon(Icons.error_outline, size: 44, color: Colors.red),
-              const SizedBox(height: 12),
-              const Text('No se pudieron cargar los horarios',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(provider.error!, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              ElevatedButton.icon(
-                onPressed: () => context.read<HorarioProvider>().cargar(),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
+              Row(
+                children: [
+                  AvatarIniciales(nombre: nombre, radio: 22),
+                  const Spacer(),
+                  CampanaAvisos(
+                    haySinLeer: hayAvisos,
+                    onTap: () => context.push(RutasApp.avisos),
+                  ),
+                ],
               ),
+              const SizedBox(height: 18),
+              const Text(
+                'Horario',
+                style: TextStyle(
+                  color: TemaApp.verdeOscuro,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: _seleccionarMes,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: TemaApp.blanco,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                mesCapitalizado,
+                                style: const TextStyle(
+                                  color: TemaApp.verdeOscuro,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: TemaApp.verdeOscuro,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Material(
+                    color: TemaApp.verdeOscuro,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => context.push(RutasApp.horarioConfig),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(
+                          Icons.edit_outlined,
+                          color: TemaApp.cremaLogo,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              _CalendarioMensual(
+                mes: _mesVisible,
+                diaSeleccionado: _diaSeleccionado,
+                tieneClases: (d) => _tieneClases(horario, d),
+                tieneEntregas: (d) => _tieneEntregas(acts, d),
+                onSeleccionar: (d) => setState(() => _diaSeleccionado = d),
+              ),
+              const SizedBox(height: 18),
+              if (horario.cargando && horario.bloques.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (clases.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: TemaApp.blanco,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: const Text(
+                    'Sin clases este día',
+                    style: TextStyle(color: TemaApp.textoSecundario),
+                  ),
+                )
+              else
+                ...clases.map(
+                  (b) => _TarjetaClase(
+                    bloque: b,
+                    estado: _estadoClase(b, _diaSeleccionado),
+                    recordatorioActivo: horario.recordatorioActivo(b.id),
+                    onDetalle: () =>
+                        context.push(RutasApp.horarioEditar, extra: b),
+                    onEliminar: () => _confirmarEliminar(b),
+                    onRecordatorio: () => _toggleRecordatorio(b),
+                  ),
+                ),
             ],
           ),
         ),
-      );
-    }
-    if (bloques.isEmpty) {
-      return const Center(child: Text('No tienes clases programadas.'));
-    }
-    return RefreshIndicator(
-      onRefresh: () => context.read<HorarioProvider>().cargar(),
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-        itemCount: bloques.length,
-        itemBuilder: (context, index) => _TarjetaClase(
-          bloque: bloques[index],
-          recordatorioActivo: provider.recordatorioActivo(bloques[index].id),
-          onEditar: () => context.push(RutasApp.horarioEditar, extra: bloques[index]),
-          onEliminar: () => _confirmarEliminar(bloques[index]),
-          onRecordatorio: () => _toggleRecordatorio(bloques[index]),
-        ),
+      ),
+    );
+  }
+}
+
+class _CalendarioMensual extends StatelessWidget {
+  const _CalendarioMensual({
+    required this.mes,
+    required this.diaSeleccionado,
+    required this.tieneClases,
+    required this.tieneEntregas,
+    required this.onSeleccionar,
+  });
+  final DateTime mes;
+  final DateTime diaSeleccionado;
+  final bool Function(DateTime) tieneClases;
+  final bool Function(DateTime) tieneEntregas;
+  final ValueChanged<DateTime> onSeleccionar;
+
+  bool _mismoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  @override
+  Widget build(BuildContext context) {
+    final primero = DateTime(mes.year, mes.month, 1);
+    final diasMes = DateTime(mes.year, mes.month + 1, 0).day;
+    final inicioSemana = primero.weekday - DateTime.monday;
+    final totalCeldas = inicioSemana + diasMes;
+    final filas = (totalCeldas / 7).ceil();
+    final hoy = DateTime.now();
+    const letras = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TemaApp.blanco,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: letras
+                .map(
+                  (l) => Expanded(
+                    child: Center(
+                      child: Text(
+                        l,
+                        style: const TextStyle(
+                          color: TemaApp.textoSecundario,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 10),
+          ...List.generate(filas, (fila) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: List.generate(7, (col) {
+                  final indice = fila * 7 + col - inicioSemana + 1;
+                  if (indice < 1 || indice > diasMes) {
+                    return const Expanded(child: SizedBox(height: 40));
+                  }
+                  final dia = DateTime(mes.year, mes.month, indice);
+                  final seleccionado = _mismoDia(dia, diaSeleccionado);
+                  final esHoy = _mismoDia(dia, hoy);
+                  final conClases = tieneClases(dia);
+                  final conEntregas = tieneEntregas(dia);
+                  Color fondo = const Color(0xFFF1F4F4);
+                  Color texto = TemaApp.verdeOscuro;
+                  Border? borde;
+                  if (conEntregas && !conClases && !seleccionado) {
+                    fondo = const Color(0xFFEDE6C9);
+                  }
+                  if (conClases && !seleccionado) {
+                    fondo = TemaApp.menta.withValues(alpha: 0.8);
+                  }
+                  if (seleccionado) {
+                    fondo = TemaApp.verdeOscuro;
+                    texto = TemaApp.crema;
+                  } else if (esHoy) {
+                    borde = Border.all(color: TemaApp.verdeOscuro, width: 1.4);
+                  }
+                  return Expanded(
+                    child: GestureDetector(
+                      onTap: () => onSeleccionar(dia),
+                      child: Center(
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: fondo,
+                            shape: BoxShape.circle,
+                            border: borde,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '$indice',
+                            style: TextStyle(
+                              color: texto,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
@@ -207,85 +427,229 @@ class _HorarioScreenState extends State<HorarioScreen> {
 class _TarjetaClase extends StatelessWidget {
   const _TarjetaClase({
     required this.bloque,
+    required this.estado,
     required this.recordatorioActivo,
-    required this.onEditar,
+    required this.onDetalle,
     required this.onEliminar,
     required this.onRecordatorio,
   });
-
   final BloqueHorario bloque;
+  final String estado;
   final bool recordatorioActivo;
-  final VoidCallback onEditar;
+  final VoidCallback onDetalle;
   final VoidCallback onEliminar;
   final VoidCallback onRecordatorio;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    bloque.curso,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: TemaApp.verdePrincipal,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bloque.curso,
+                      style: const TextStyle(
+                        color: TemaApp.crema,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      [
+                        bloque.aula,
+                        bloque.docente,
+                      ].where((e) => e.trim().isNotEmpty).join(' · '),
+                      style: const TextStyle(
+                        color: Color(0xFFDCEDEA),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: TemaApp.blanco,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: onDetalle,
+                  child: const SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: Icon(
+                      Icons.arrow_outward_rounded,
+                      color: TemaApp.verdeOscuro,
+                      size: 18,
+                    ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Editar',
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: onEditar,
-                ),
-                IconButton(
-                  tooltip: 'Eliminar',
-                  icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                  onPressed: onEliminar,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                const Icon(Icons.access_time, color: TemaApp.azulInstitucional, size: 20),
-                const SizedBox(width: 8),
-                Text('${bloque.horaInicio} - ${bloque.horaFin}'),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.location_on_outlined, color: TemaApp.azulInstitucional, size: 20),
-                const SizedBox(width: 8),
-                Expanded(child: Text(bloque.aula.isEmpty ? 'Sin aula' : bloque.aula)),
-              ],
-            ),
-            if (bloque.docente.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.person_outline, color: TemaApp.azulInstitucional, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(bloque.docente)),
-                ],
               ),
             ],
-            const Divider(height: 24),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: Icon(recordatorioActivo ? Icons.notifications_active : Icons.notifications_none),
-                label: Text(recordatorioActivo ? 'Desactivar recordatorio' : 'Activar recordatorio'),
-                onPressed: onRecordatorio,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(
+                Icons.access_time_rounded,
+                color: TemaApp.cremaLogo,
+                size: 18,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 8),
+              Text(
+                '${bloque.horaInicio} - ${bloque.horaFin}',
+                style: const TextStyle(
+                  color: TemaApp.crema,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _AccionClase(
+                icono: recordatorioActivo
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_none_outlined,
+                onTap: onRecordatorio,
+              ),
+              const SizedBox(width: 8),
+              _AccionClase(icono: Icons.delete_outline, onTap: onEliminar),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: TemaApp.verdeOscuro.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(
+                  estado,
+                  style: const TextStyle(
+                    color: TemaApp.crema,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _AccionClase extends StatelessWidget {
+  const _AccionClase({required this.icono, required this.onTap});
+  final IconData icono;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: TemaApp.blanco.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icono, color: TemaApp.crema, size: 18),
+      ),
+    );
+  }
+}
+
+class _DialogoMesAnio extends StatefulWidget {
+  const _DialogoMesAnio({required this.inicial});
+  final DateTime inicial;
+  @override
+  State<_DialogoMesAnio> createState() => _DialogoMesAnioState();
+}
+
+class _DialogoMesAnioState extends State<_DialogoMesAnio> {
+  late int _anio;
+  late int _mes;
+  static const _meses = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _anio = widget.inicial.year;
+    _mes = widget.inicial.month;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Seleccionar mes'),
+      content: Row(
+        children: [
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              initialValue: _mes,
+              items: List.generate(
+                12,
+                (i) => DropdownMenuItem(value: i + 1, child: Text(_meses[i])),
+              ),
+              onChanged: (v) => setState(() => _mes = v ?? _mes),
+              decoration: const InputDecoration(labelText: 'Mes'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: DropdownButtonFormField<int>(
+              initialValue: _anio,
+              items: List.generate(7, (i) => DateTime.now().year - 2 + i)
+                  .map((a) => DropdownMenuItem(value: a, child: Text('$a')))
+                  .toList(),
+              onChanged: (v) => setState(() => _anio = v ?? _anio),
+              decoration: const InputDecoration(labelText: 'Año'),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(DateTime(_anio, _mes)),
+          child: const Text('Aceptar'),
+        ),
+      ],
     );
   }
 }

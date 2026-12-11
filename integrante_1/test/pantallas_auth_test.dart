@@ -17,6 +17,10 @@ Widget _app(AuthProvider auth, Widget pantalla) {
 }
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+  });
+
   late AuthProvider auth;
 
   setUp(() {
@@ -29,13 +33,17 @@ void main() {
   testWidgets('login valida los campos obligatorios', (tester) async {
     await tester.pumpWidget(_app(auth, const LoginScreen()));
 
-    final boton = find.widgetWithText(FilledButton, 'Ingresar');
+    final boton = find.widgetWithText(FilledButton, 'Continuar');
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pump();
 
-    expect(find.text('Ingresa tu correo institucional'), findsOneWidget);
+    expect(find.text('Ingresa tu correo'), findsOneWidget);
     expect(find.text('Ingresa tu contraseña'), findsOneWidget);
+    expect(
+      find.text('Debes aceptar los Términos y Condiciones para continuar'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('login muestra credenciales incorrectas', (tester) async {
@@ -46,8 +54,10 @@ void main() {
       'ana@est.unap.edu.pe',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'incorrecta');
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
 
-    final boton = find.widgetWithText(FilledButton, 'Ingresar');
+    final boton = find.widgetWithText(FilledButton, 'Continuar');
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
@@ -55,18 +65,18 @@ void main() {
     expect(find.text('Correo o contraseña incorrectos'), findsWidgets);
   });
 
-  testWidgets('registro valida correo y confirmación', (tester) async {
+  testWidgets('registro valida campos obligatorios', (tester) async {
     await tester.pumpWidget(_app(auth, const RegistroScreen()));
 
-    final boton = find.widgetWithText(FilledButton, 'Registrarme');
+    final boton = find.widgetWithText(FilledButton, 'Continuar');
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pump();
 
     expect(find.text('Ingresa tu nombre completo'), findsOneWidget);
-    expect(find.text('Ingresa tu correo institucional'), findsOneWidget);
-    expect(find.text('Ingresa tu escuela profesional'), findsOneWidget);
+    expect(find.text('Ingresa tu correo'), findsOneWidget);
+    expect(find.text('Ingresa tu teléfono'), findsOneWidget);
     expect(find.text('Ingresa tu contraseña'), findsOneWidget);
-    expect(find.text('Ingresa la confirmación'), findsOneWidget);
+    expect(find.text('Ingresa la confirmación de contraseña'), findsOneWidget);
   });
 }

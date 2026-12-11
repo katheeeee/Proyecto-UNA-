@@ -17,9 +17,6 @@ class Sesion {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'token': token,
-      'usuario': usuario.toJson(),
-    };
+    return {'token': token, 'usuario': usuario.toJson()};
   }
 }

@@ -16,7 +16,23 @@ class Constantes {
   static const String rutaLogin = '/auth/login/';
   static const String rutaPerfil = '/auth/perfil/';
   static const String rutaLogout = '/auth/logout/';
-  static const String rutaActividades = '/actividades/?pendientes=true';
+  static const String rutaActividades = '/actividades/';
+  static const String rutaActividadesPendientes =
+      '/actividades/?pendientes=true';
   static const String rutaInicio = '/inicio/';
   static const String rutaHorario = '/horario/';
+  static const String rutaHorarioAnalizarFoto = '/horario/analizar-foto/';
+  static const String rutaHorarioBloques = '/horario/bloques/';
+  static const String rutaRecordatorios = '/recordatorios/';
+  static const String rutaDispositivos = '/dispositivos/';
+
+  static const String rutaServicios = '/servicios/';
+  static const String rutaAvisos = '/avisos/';
+  static const String rutaAdminUsuarios = '/admin/usuarios/';
+  static const String rutaComedorMenu = '/comedor/menu/';
+  static const String rutaComedorExtraviados = '/comedor/extraviados/';
+  static const String rutaMedico = '/medico/';
+  static const String rutaServicioSocial = '/social/';
+  static const String rutaTransporteInterprovincial =
+      '/transporte/interprovincial/';
 }

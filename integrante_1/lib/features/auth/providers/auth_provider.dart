@@ -14,6 +14,7 @@ class AuthProvider extends ChangeNotifier {
   bool _autenticado = false;
   bool _cargando = true;
   bool _procesando = false;
+  bool _mostrarBienvenida = false;
   String? _token;
   Usuario? _usuario;
   String? _error;
@@ -21,6 +22,7 @@ class AuthProvider extends ChangeNotifier {
   bool get autenticado => _autenticado;
   bool get cargando => _cargando;
   bool get procesando => _procesando;
+  bool get mostrarBienvenida => _mostrarBienvenida;
   String? get token => _token;
   Usuario? get usuario => _usuario;
   String? get error => _error;
@@ -74,6 +76,7 @@ class AuthProvider extends ChangeNotifier {
       _token = sesion.token;
       _usuario = sesion.usuario;
       _autenticado = true;
+      _mostrarBienvenida = true;
       return true;
     } on ExcepcionAuth catch (excepcion) {
       _error = excepcion.mensaje;
@@ -92,6 +95,7 @@ class AuthProvider extends ChangeNotifier {
     required String correo,
     required String escuelaProfesional,
     required String contrasena,
+    String telefono = '',
   }) async {
     _procesando = true;
     _error = null;
@@ -103,7 +107,17 @@ class AuthProvider extends ChangeNotifier {
         correo: correo.trim(),
         escuelaProfesional: escuelaProfesional.trim(),
         contrasena: contrasena,
+        telefono: telefono.trim(),
       );
+      final sesion = await _repositorio.iniciarSesion(
+        correo: correo.trim(),
+        contrasena: contrasena,
+      );
+      await _almacen.guardarToken(sesion.token);
+      _token = sesion.token;
+      _usuario = sesion.usuario;
+      _autenticado = true;
+      _mostrarBienvenida = true;
       return true;
     } on ExcepcionAuth catch (excepcion) {
       _error = excepcion.mensaje;
@@ -125,7 +139,14 @@ class AuthProvider extends ChangeNotifier {
     _token = null;
     _usuario = null;
     _autenticado = false;
+    _mostrarBienvenida = false;
     _error = null;
+    notifyListeners();
+  }
+
+  void consumirBienvenida() {
+    if (!_mostrarBienvenida) return;
+    _mostrarBienvenida = false;
     notifyListeners();
   }
 

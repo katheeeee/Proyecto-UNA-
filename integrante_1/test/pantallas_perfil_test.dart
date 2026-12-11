@@ -13,6 +13,10 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late RepositorioAuthMock repositorio;

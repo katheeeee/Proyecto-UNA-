@@ -114,6 +114,14 @@ class PerfilScreen extends StatelessWidget {
                         label: const Text('Editar perfil'),
                       ),
                       const SizedBox(height: 12),
+                      if (usuario.rol == 'administrador') ...[
+                        OutlinedButton.icon(
+                          onPressed: () => context.push(RutasApp.adminUsuarios),
+                          icon: const Icon(Icons.admin_panel_settings_outlined),
+                          label: const Text('Administrar usuarios'),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       OutlinedButton.icon(
                         onPressed: () => _cerrarSesion(context),
                         style: OutlinedButton.styleFrom(

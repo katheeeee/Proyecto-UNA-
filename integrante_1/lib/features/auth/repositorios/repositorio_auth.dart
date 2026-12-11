@@ -13,6 +13,7 @@ abstract class RepositorioAuth {
     required String correo,
     required String escuelaProfesional,
     required String contrasena,
+    String telefono = '',
   });
 
   Future<Usuario> restaurarSesion(String token);

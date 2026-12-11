@@ -26,8 +26,10 @@ class NotificacionesService {
 
   Future<bool> solicitarPermiso() async {
     if (kIsWeb) return false;
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     final permitido = await android?.requestNotificationsPermission();
     return permitido ?? false;
   }
@@ -84,6 +86,44 @@ class NotificacionesService {
   Future<void> desactivarRecordatorio(int id) async {
     if (!_inicializado) return;
     await _plugin.cancel(id: id);
+  }
+
+  Future<bool> programarRecordatorioActividad({
+    required int id,
+    required String tituloActividad,
+    required String curso,
+    required DateTime fechaEntrega,
+    required Duration anticipacion,
+  }) async {
+    if (!_soportado) return false;
+    if (!_inicializado) await inicializar();
+    final programada = tz.TZDateTime.from(
+      fechaEntrega,
+      tz.local,
+    ).subtract(anticipacion);
+    if (!programada.isAfter(tz.TZDateTime.now(tz.local))) return false;
+    await _plugin.zonedSchedule(
+      id: id,
+      title: 'Entrega próxima',
+      body: '$tituloActividad · $curso',
+      scheduledDate: programada,
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'unaplus_actividades',
+          'Recordatorios de actividades',
+          channelDescription: 'Avisos antes de la entrega de tus actividades',
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+    return true;
+  }
+
+  int idRecordatorioActividad(String actividadId, int indice) {
+    final base = actividadId.hashCode & 0x7fffffff;
+    return 200000 + (base % 50000) * 10 + indice;
   }
 
   int? _diaSemana(String dia) {
