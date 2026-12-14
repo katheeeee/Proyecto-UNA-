@@ -70,7 +70,9 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
       _error = null;
     });
     try {
-      final datos = await context.read<RepositorioMedico>().obtenerServicioMedico();
+      final datos = await context
+          .read<RepositorioMedico>()
+          .obtenerServicioMedico();
       if (!mounted) return;
       setState(() {
         _datos = datos;
@@ -129,7 +131,9 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
       await _cargar();
       await _recargarPublico();
       if (!mounted) return;
-      _msg(actual == null ? 'Especialidad agregada.' : 'Especialidad actualizada.');
+      _msg(
+        actual == null ? 'Especialidad agregada.' : 'Especialidad actualizada.',
+      );
     } on ExcepcionAuth catch (e) {
       _msg(e.mensaje);
     } catch (_) {
@@ -159,9 +163,9 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
     );
     if (confirmar != true || !mounted) return;
     try {
-      await context
-          .read<RepositorioMedico>()
-          .eliminarEspecialidad(especialidad.id!);
+      await context.read<RepositorioMedico>().eliminarEspecialidad(
+        especialidad.id!,
+      );
       await _cargar();
       await _recargarPublico();
       if (!mounted) return;
@@ -176,18 +180,17 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
   Future<void> _agregarHorario() async {
     final datos = await showDialog<_DatosHorario>(
       context: context,
-      builder: (_) => _DialogoHorario(
-        especialidades: _datos?.especialidades ?? const [],
-      ),
+      builder: (_) =>
+          _DialogoHorario(especialidades: _datos?.especialidades ?? const []),
     );
     if (datos == null || !mounted) return;
     try {
       await context.read<RepositorioMedico>().crearHorario(
-            diaSemana: datos.diaSemana,
-            horaInicio: _hhmm(datos.inicio),
-            horaFin: _hhmm(datos.fin),
-            especialidadId: datos.especialidadId,
-          );
+        diaSemana: datos.diaSemana,
+        horaInicio: _hhmm(datos.inicio),
+        horaFin: _hhmm(datos.fin),
+        especialidadId: datos.especialidadId,
+      );
       await _cargar();
       await _recargarPublico();
       if (!mounted) return;
@@ -278,6 +281,7 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
       children: [
         _TabServicio(
           servicio: datos.servicio!,
+          onRefrescar: _cargar,
           onGuardado: () async {
             await _cargar();
             await _recargarPublico();
@@ -288,11 +292,13 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
           especialidades: datos.especialidades,
           onEditar: _guardarEspecialidad,
           onEliminar: _eliminarEspecialidad,
+          onRefrescar: _cargar,
         ),
         _TabHorarios(
           datos: datos,
           onAgregar: _agregarHorario,
           onEliminar: _eliminarHorario,
+          onRefrescar: _cargar,
         ),
       ],
     );
@@ -300,10 +306,15 @@ class _AdminMedicoScreenState extends State<AdminMedicoScreen> {
 }
 
 class _TabServicio extends StatefulWidget {
-  const _TabServicio({required this.servicio, required this.onGuardado});
+  const _TabServicio({
+    required this.servicio,
+    required this.onGuardado,
+    required this.onRefrescar,
+  });
 
   final ServicioMedicoInfo servicio;
   final Future<void> Function() onGuardado;
+  final Future<void> Function() onRefrescar;
 
   @override
   State<_TabServicio> createState() => _TabServicioState();
@@ -327,6 +338,21 @@ class _TabServicioState extends State<_TabServicio> {
   }
 
   @override
+  void didUpdateWidget(covariant _TabServicio oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final anterior = oldWidget.servicio;
+    final actual = widget.servicio;
+    if (anterior.nombre != actual.nombre) _nombre.text = actual.nombre;
+    if (anterior.ubicacion != actual.ubicacion) {
+      _ubicacion.text = actual.ubicacion;
+    }
+    if (anterior.correo != actual.correo) _correo.text = actual.correo;
+    if (anterior.telefono != actual.telefono) {
+      _telefono.text = actual.telefono;
+    }
+  }
+
+  @override
   void dispose() {
     _nombre.dispose();
     _ubicacion.dispose();
@@ -340,11 +366,11 @@ class _TabServicioState extends State<_TabServicio> {
     setState(() => _guardando = true);
     try {
       await context.read<RepositorioMedico>().actualizarServicio(
-            nombre: _nombre.text.trim(),
-            ubicacion: _ubicacion.text.trim(),
-            correo: _correo.text.trim(),
-            telefono: _telefono.text.trim(),
-          );
+        nombre: _nombre.text.trim(),
+        ubicacion: _ubicacion.text.trim(),
+        correo: _correo.text.trim(),
+        telefono: _telefono.text.trim(),
+      );
       await widget.onGuardado();
     } on ExcepcionAuth catch (e) {
       if (mounted) {
@@ -367,74 +393,79 @@ class _TabServicioState extends State<_TabServicio> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-      children: [
-        const Text(
-          'Actualiza los datos que ven los estudiantes en la pantalla del servicio médico.',
-          style: TextStyle(color: TemaApp.textoSecundario, height: 1.4),
-        ),
-        const SizedBox(height: 20),
-        Form(
-          key: _form,
-          child: Column(
-            children: [
-              TextFormField(
-                controller: _nombre,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del servicio',
-                  prefixIcon: Icon(Icons.local_hospital_outlined),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Ingresa el nombre' : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _ubicacion,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Ubicación',
-                  prefixIcon: Icon(Icons.place_outlined),
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Ingresa la ubicación'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _correo,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Correo de contacto',
-                  prefixIcon: Icon(Icons.alternate_email),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _telefono,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Teléfono',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: _guardando ? null : _guardar,
-                icon: _guardando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(_guardando ? 'Guardando...' : 'Guardar cambios'),
-              ),
-            ],
+    return RefreshIndicator(
+      onRefresh: widget.onRefrescar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+        children: [
+          const Text(
+            'Actualiza los datos que ven los estudiantes en la pantalla del servicio médico.',
+            style: TextStyle(color: TemaApp.textoSecundario, height: 1.4),
           ),
-        ),
-      ],
+          const SizedBox(height: 20),
+          Form(
+            key: _form,
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: _nombre,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del servicio',
+                    prefixIcon: Icon(Icons.local_hospital_outlined),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa el nombre'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _ubicacion,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Ubicación',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa la ubicación'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _correo,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo de contacto',
+                    prefixIcon: Icon(Icons.alternate_email),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _telefono,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Teléfono',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _guardando ? null : _guardar,
+                  icon: _guardando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: Text(_guardando ? 'Guardando...' : 'Guardar cambios'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -444,73 +475,79 @@ class _TabEspecialidades extends StatelessWidget {
     required this.especialidades,
     required this.onEditar,
     required this.onEliminar,
+    required this.onRefrescar,
   });
 
   final List<EspecialidadMedica> especialidades;
   final Future<void> Function(EspecialidadMedica?) onEditar;
   final Future<void> Function(EspecialidadMedica) onEliminar;
+  final Future<void> Function() onRefrescar;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      children: [
-        FilledButton.icon(
-          onPressed: () => onEditar(null),
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar especialidad'),
-        ),
-        const SizedBox(height: 12),
-        if (especialidades.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'No hay especialidades registradas.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: TemaApp.textoSecundario),
-            ),
-          )
-        else
-          for (final e in especialidades)
-            Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: TemaApp.azulClaro,
-                  child: const Icon(
-                    Icons.medical_services_outlined,
-                    color: TemaApp.azulInstitucional,
+    return RefreshIndicator(
+      onRefresh: onRefrescar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          FilledButton.icon(
+            onPressed: () => onEditar(null),
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar especialidad'),
+          ),
+          const SizedBox(height: 12),
+          if (especialidades.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No hay especialidades registradas.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TemaApp.textoSecundario),
+              ),
+            )
+          else
+            for (final e in especialidades)
+              Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: TemaApp.azulClaro,
+                    child: const Icon(
+                      Icons.medical_services_outlined,
+                      color: TemaApp.azulInstitucional,
+                    ),
+                  ),
+                  title: Text(e.nombre),
+                  subtitle: Text(
+                    [
+                      if (e.descripcion.isNotEmpty) e.descripcion,
+                      '${e.horarios.length} horario(s)',
+                    ].join(' · '),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Editar',
+                        onPressed: () => onEditar(e),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                      ),
+                      IconButton(
+                        tooltip: 'Eliminar',
+                        onPressed: () => onEliminar(e),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          size: 20,
+                          color: Colors.red,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                title: Text(e.nombre),
-                subtitle: Text(
-                  [
-                    if (e.descripcion.isNotEmpty) e.descripcion,
-                    '${e.horarios.length} horario(s)',
-                  ].join(' · '),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: 'Editar',
-                      onPressed: () => onEditar(e),
-                      icon: const Icon(Icons.edit_outlined, size: 20),
-                    ),
-                    IconButton(
-                      tooltip: 'Eliminar',
-                      onPressed: () => onEliminar(e),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: Colors.red,
-                      ),
-                    ),
-                  ],
-                ),
               ),
-            ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -520,61 +557,65 @@ class _TabHorarios extends StatelessWidget {
     required this.datos,
     required this.onAgregar,
     required this.onEliminar,
+    required this.onRefrescar,
   });
 
   final RespuestaMedico datos;
   final Future<void> Function() onAgregar;
   final Future<void> Function(HorarioAtencionMedica) onEliminar;
+  final Future<void> Function() onRefrescar;
 
   @override
   Widget build(BuildContext context) {
     final registros = <({HorarioAtencionMedica horario, String grupo})>[
-      for (final h in datos.horarios)
-        (horario: h, grupo: 'General'),
+      for (final h in datos.horarios) (horario: h, grupo: 'General'),
       for (final e in datos.especialidades)
-        for (final h in e.horarios)
-          (horario: h, grupo: e.nombre),
+        for (final h in e.horarios) (horario: h, grupo: e.nombre),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      children: [
-        FilledButton.icon(
-          onPressed: onAgregar,
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar horario'),
-        ),
-        const SizedBox(height: 12),
-        if (registros.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'No hay horarios registrados.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: TemaApp.textoSecundario),
-            ),
-          )
-        else
-          for (final r in registros)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.schedule_outlined),
-                title: Text(
-                  '${r.horario.diaNombre.isEmpty ? _dias[r.horario.diaSemana] ?? '' : r.horario.diaNombre} · ${_bonito(r.horario.horaInicio)} a ${_bonito(r.horario.horaFin)}',
-                ),
-                subtitle: Text(r.grupo),
-                trailing: IconButton(
-                  tooltip: 'Eliminar',
-                  onPressed: () => onEliminar(r.horario),
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: Colors.red,
+    return RefreshIndicator(
+      onRefresh: onRefrescar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          FilledButton.icon(
+            onPressed: onAgregar,
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar horario'),
+          ),
+          const SizedBox(height: 12),
+          if (registros.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No hay horarios registrados.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TemaApp.textoSecundario),
+              ),
+            )
+          else
+            for (final r in registros)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: Text(
+                    '${r.horario.diaNombre.isEmpty ? _dias[r.horario.diaSemana] ?? '' : r.horario.diaNombre} · ${_bonito(r.horario.horaInicio)} a ${_bonito(r.horario.horaFin)}',
+                  ),
+                  subtitle: Text(r.grupo),
+                  trailing: IconButton(
+                    tooltip: 'Eliminar',
+                    onPressed: () => onEliminar(r.horario),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
                   ),
                 ),
               ),
-            ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -673,7 +714,8 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
                     for (final e in _iconos.entries)
                       DropdownMenuItem(value: e.key, child: Text(e.value)),
                   ],
-                  onChanged: (v) => setState(() => _icono = v ?? 'medical_services'),
+                  onChanged: (v) =>
+                      setState(() => _icono = v ?? 'medical_services'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -691,10 +733,7 @@ class _DialogoEspecialidadState extends State<_DialogoEspecialidad> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        FilledButton(
-          onPressed: _guardar,
-          child: const Text('Guardar'),
-        ),
+        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
       ],
     );
   }
@@ -714,6 +753,7 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
   TimeOfDay _inicio = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _fin = const TimeOfDay(hour: 18, minute: 0);
   int? _especialidadId;
+  String? _error;
 
   Future<void> _elegirHora(bool inicio) async {
     final elegida = await showTimePicker(
@@ -722,6 +762,7 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
     );
     if (elegida == null || !mounted) return;
     setState(() {
+      _error = null;
       if (inicio) {
         _inicio = elegida;
       } else {
@@ -731,6 +772,14 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
   }
 
   void _guardar() {
+    final inicio = _inicio.hour * 60 + _inicio.minute;
+    final fin = _fin.hour * 60 + _fin.minute;
+    if (fin <= inicio) {
+      setState(() {
+        _error = 'La hora de fin debe ser mayor que la hora de inicio.';
+      });
+      return;
+    }
     Navigator.pop<_DatosHorario>(context, (
       diaSemana: _dia,
       inicio: _inicio,
@@ -777,6 +826,14 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
                 child: Text(_hhmm(_fin)),
               ),
             ),
+            if (_error != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int?>(
               initialValue: _especialidadId,
@@ -791,10 +848,7 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
                   child: Text('General'),
                 ),
                 for (final e in widget.especialidades)
-                  DropdownMenuItem<int?>(
-                    value: e.id,
-                    child: Text(e.nombre),
-                  ),
+                  DropdownMenuItem<int?>(value: e.id, child: Text(e.nombre)),
               ],
               onChanged: (v) => setState(() => _especialidadId = v),
             ),

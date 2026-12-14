@@ -17,11 +17,7 @@ const _dias = <int, String>{
   7: 'Domingo',
 };
 
-typedef _DatosHorario = ({
-  int diaSemana,
-  TimeOfDay inicio,
-  TimeOfDay fin,
-});
+typedef _DatosHorario = ({int diaSemana, TimeOfDay inicio, TimeOfDay fin});
 
 String _hhmm(TimeOfDay hora) =>
     '${hora.hour.toString().padLeft(2, '0')}:'
@@ -93,10 +89,10 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
     if (datos == null || !mounted) return;
     try {
       await context.read<RepositorioServicioSocial>().crearHorario(
-            diaSemana: datos.diaSemana,
-            horaInicio: _hhmm(datos.inicio),
-            horaFin: _hhmm(datos.fin),
-          );
+        diaSemana: datos.diaSemana,
+        horaInicio: _hhmm(datos.inicio),
+        horaFin: _hhmm(datos.fin),
+      );
       await _cargar();
       await _recargarPublico();
       if (!mounted) return;
@@ -111,9 +107,9 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
   Future<void> _eliminarHorario(HorarioAtencionSocialModel horario) async {
     if (horario.id == null) return;
     try {
-      await context
-          .read<RepositorioServicioSocial>()
-          .eliminarHorario(horario.id!);
+      await context.read<RepositorioServicioSocial>().eliminarHorario(
+        horario.id!,
+      );
       await _cargar();
       await _recargarPublico();
       if (!mounted) return;
@@ -139,7 +135,10 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
             ),
           ],
           bottom: const TabBar(
-            tabs: [Tab(text: 'Servicio'), Tab(text: 'Horarios')],
+            tabs: [
+              Tab(text: 'Servicio'),
+              Tab(text: 'Horarios'),
+            ],
           ),
         ),
         body: _cuerpo(),
@@ -185,6 +184,7 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
       children: [
         _TabServicio(
           servicio: datos.servicio!,
+          onRefrescar: _cargar,
           onGuardado: () async {
             await _cargar();
             await _recargarPublico();
@@ -195,6 +195,7 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
           horarios: datos.horarios,
           onAgregar: _agregarHorario,
           onEliminar: _eliminarHorario,
+          onRefrescar: _cargar,
         ),
       ],
     );
@@ -202,10 +203,15 @@ class _AdminSocialScreenState extends State<AdminSocialScreen> {
 }
 
 class _TabServicio extends StatefulWidget {
-  const _TabServicio({required this.servicio, required this.onGuardado});
+  const _TabServicio({
+    required this.servicio,
+    required this.onGuardado,
+    required this.onRefrescar,
+  });
 
   final ServicioSocialInfo servicio;
   final Future<void> Function() onGuardado;
+  final Future<void> Function() onRefrescar;
 
   @override
   State<_TabServicio> createState() => _TabServicioState();
@@ -231,6 +237,24 @@ class _TabServicioState extends State<_TabServicio> {
   }
 
   @override
+  void didUpdateWidget(covariant _TabServicio oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final anterior = oldWidget.servicio;
+    final actual = widget.servicio;
+    if (anterior.nombre != actual.nombre) _nombre.text = actual.nombre;
+    if (anterior.descripcion != actual.descripcion) {
+      _descripcion.text = actual.descripcion;
+    }
+    if (anterior.ubicacion != actual.ubicacion) {
+      _ubicacion.text = actual.ubicacion;
+    }
+    if (anterior.correo != actual.correo) _correo.text = actual.correo;
+    if (anterior.telefono != actual.telefono) {
+      _telefono.text = actual.telefono;
+    }
+  }
+
+  @override
   void dispose() {
     _nombre.dispose();
     _descripcion.dispose();
@@ -245,12 +269,12 @@ class _TabServicioState extends State<_TabServicio> {
     setState(() => _guardando = true);
     try {
       await context.read<RepositorioServicioSocial>().actualizarServicio(
-            nombre: _nombre.text.trim(),
-            descripcion: _descripcion.text.trim(),
-            ubicacion: _ubicacion.text.trim(),
-            correo: _correo.text.trim(),
-            telefono: _telefono.text.trim(),
-          );
+        nombre: _nombre.text.trim(),
+        descripcion: _descripcion.text.trim(),
+        ubicacion: _ubicacion.text.trim(),
+        correo: _correo.text.trim(),
+        telefono: _telefono.text.trim(),
+      );
       await widget.onGuardado();
     } on ExcepcionAuth catch (e) {
       if (mounted) {
@@ -273,85 +297,90 @@ class _TabServicioState extends State<_TabServicio> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
-      children: [
-        const Text(
-          'Actualiza los datos que ven los estudiantes en la pantalla del servicio social.',
-          style: TextStyle(color: TemaApp.textoSecundario, height: 1.4),
-        ),
-        const SizedBox(height: 20),
-        Form(
-          key: _form,
-          child: Column(
-            children: [
-              TextFormField(
-                controller: _nombre,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del servicio',
-                  prefixIcon: Icon(Icons.volunteer_activism_outlined),
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Ingresa el nombre' : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _descripcion,
-                minLines: 3,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Descripción',
-                  prefixIcon: Icon(Icons.notes_outlined),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _ubicacion,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  labelText: 'Ubicación',
-                  prefixIcon: Icon(Icons.place_outlined),
-                ),
-                validator: (v) => (v == null || v.trim().isEmpty)
-                    ? 'Ingresa la ubicación'
-                    : null,
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _correo,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Correo de contacto',
-                  prefixIcon: Icon(Icons.alternate_email),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _telefono,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Teléfono',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-              ),
-              const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: _guardando ? null : _guardar,
-                icon: _guardando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(_guardando ? 'Guardando...' : 'Guardar cambios'),
-              ),
-            ],
+    return RefreshIndicator(
+      onRefresh: widget.onRefrescar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 96),
+        children: [
+          const Text(
+            'Actualiza los datos que ven los estudiantes en la pantalla del servicio social.',
+            style: TextStyle(color: TemaApp.textoSecundario, height: 1.4),
           ),
-        ),
-      ],
+          const SizedBox(height: 20),
+          Form(
+            key: _form,
+            child: Column(
+              children: [
+                TextFormField(
+                  controller: _nombre,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Nombre del servicio',
+                    prefixIcon: Icon(Icons.volunteer_activism_outlined),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa el nombre'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _descripcion,
+                  minLines: 3,
+                  maxLines: 6,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Descripción',
+                    prefixIcon: Icon(Icons.notes_outlined),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _ubicacion,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Ubicación',
+                    prefixIcon: Icon(Icons.place_outlined),
+                  ),
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? 'Ingresa la ubicación'
+                      : null,
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _correo,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo de contacto',
+                    prefixIcon: Icon(Icons.alternate_email),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _telefono,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Teléfono',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: _guardando ? null : _guardar,
+                  icon: _guardando
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined),
+                  label: Text(_guardando ? 'Guardando...' : 'Guardar cambios'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -361,53 +390,59 @@ class _TabHorarios extends StatelessWidget {
     required this.horarios,
     required this.onAgregar,
     required this.onEliminar,
+    required this.onRefrescar,
   });
 
   final List<HorarioAtencionSocialModel> horarios;
   final Future<void> Function() onAgregar;
   final Future<void> Function(HorarioAtencionSocialModel) onEliminar;
+  final Future<void> Function() onRefrescar;
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      children: [
-        FilledButton.icon(
-          onPressed: onAgregar,
-          icon: const Icon(Icons.add),
-          label: const Text('Agregar horario'),
-        ),
-        const SizedBox(height: 12),
-        if (horarios.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'No hay horarios registrados.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: TemaApp.textoSecundario),
-            ),
-          )
-        else
-          for (final h in horarios)
-            Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                leading: const Icon(Icons.schedule_outlined),
-                title: Text(
-                  '${h.diaNombre.isEmpty ? _dias[h.diaSemana] ?? '' : h.diaNombre} · ${_bonito(h.horaInicio)} a ${_bonito(h.horaFin)}',
-                ),
-                trailing: IconButton(
-                  tooltip: 'Eliminar',
-                  onPressed: () => onEliminar(h),
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: Colors.red,
+    return RefreshIndicator(
+      onRefresh: onRefrescar,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        children: [
+          FilledButton.icon(
+            onPressed: onAgregar,
+            icon: const Icon(Icons.add),
+            label: const Text('Agregar horario'),
+          ),
+          const SizedBox(height: 12),
+          if (horarios.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'No hay horarios registrados.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TemaApp.textoSecundario),
+              ),
+            )
+          else
+            for (final h in horarios)
+              Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: Text(
+                    '${h.diaNombre.isEmpty ? _dias[h.diaSemana] ?? '' : h.diaNombre} · ${_bonito(h.horaInicio)} a ${_bonito(h.horaFin)}',
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Eliminar',
+                    onPressed: () => onEliminar(h),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
                   ),
                 ),
               ),
-            ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -434,6 +469,7 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
   int _dia = 1;
   TimeOfDay _inicio = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _fin = const TimeOfDay(hour: 14, minute: 30);
+  String? _error;
 
   Future<void> _elegirHora(bool inicio) async {
     final elegida = await showTimePicker(
@@ -442,6 +478,7 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
     );
     if (elegida == null || !mounted) return;
     setState(() {
+      _error = null;
       if (inicio) {
         _inicio = elegida;
       } else {
@@ -451,6 +488,14 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
   }
 
   void _guardar() {
+    final inicio = _inicio.hour * 60 + _inicio.minute;
+    final fin = _fin.hour * 60 + _fin.minute;
+    if (fin <= inicio) {
+      setState(() {
+        _error = 'La hora de fin debe ser mayor que la hora de inicio.';
+      });
+      return;
+    }
     Navigator.pop<_DatosHorario>(context, (
       diaSemana: _dia,
       inicio: _inicio,
@@ -496,6 +541,14 @@ class _DialogoHorarioState extends State<_DialogoHorario> {
                 child: Text(_hhmm(_fin)),
               ),
             ),
+            if (_error != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              ),
           ],
         ),
       ),
