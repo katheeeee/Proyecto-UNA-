@@ -11,9 +11,14 @@ class Constantes {
   static const int longitudMinimaContrasena = 8;
   static const String correoPrueba = 'ana@est.unap.edu.pe';
   static const String contrasenaPrueba = 'UnapDemo2026';
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '',
+  );
 
   static const String rutaRegistro = '/auth/registro/';
   static const String rutaLogin = '/auth/login/';
+  static const String rutaLoginGoogle = '/auth/google/';
   static const String rutaPerfil = '/auth/perfil/';
   static const String rutaLogout = '/auth/logout/';
   static const String rutaActividades = '/actividades/';
@@ -32,7 +37,12 @@ class Constantes {
   static const String rutaComedorMenu = '/comedor/menu/';
   static const String rutaComedorExtraviados = '/comedor/extraviados/';
   static const String rutaMedico = '/medico/';
+  static const String rutaMedicoServicio = '/medico/servicio/';
+  static const String rutaMedicoEspecialidades = '/medico/especialidades/';
+  static const String rutaMedicoHorarios = '/medico/horarios/';
   static const String rutaServicioSocial = '/social/';
+  static const String rutaSocialServicio = '/social/servicio/';
+  static const String rutaSocialHorarios = '/social/horarios/';
   static const String rutaTransporteInterprovincial =
       '/transporte/interprovincial/';
 }

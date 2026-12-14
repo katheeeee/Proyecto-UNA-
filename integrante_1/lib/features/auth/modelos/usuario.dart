@@ -6,6 +6,7 @@ class Usuario {
     required this.escuelaProfesional,
     this.codigo = '',
     this.rol = 'estudiante',
+    this.modulos = const [],
   });
 
   final String id;
@@ -14,6 +15,27 @@ class Usuario {
   final String escuelaProfesional;
   final String codigo;
   final String rol;
+  final List<String> modulos;
+
+  bool get esSuperadmin => rol == 'superadmin' || rol == 'administrador';
+
+  bool get esGestor => esSuperadmin || rol != 'estudiante';
+
+  static const roles = <String, String>{
+    'estudiante': 'Estudiante UNA',
+    'superadmin': 'Superadministrador',
+    'avisos': 'Encargado de avisos',
+    'comedor': 'Encargado de comedor',
+    'transporte': 'Encargado de transporte',
+    'medico': 'Encargado de servicio médico',
+    'social': 'Encargado de servicio social',
+    'servicios': 'Encargado de servicios',
+  };
+
+  String get rolEtiqueta => roles[rol] ?? 'Estudiante UNA';
+
+  bool puedeGestionar(String modulo) =>
+      esSuperadmin || rol == modulo || modulos.contains(modulo);
 
   Usuario copyWith({
     String? id,
@@ -22,6 +44,7 @@ class Usuario {
     String? escuelaProfesional,
     String? codigo,
     String? rol,
+    List<String>? modulos,
   }) {
     return Usuario(
       id: id ?? this.id,
@@ -30,11 +53,13 @@ class Usuario {
       escuelaProfesional: escuelaProfesional ?? this.escuelaProfesional,
       codigo: codigo ?? this.codigo,
       rol: rol ?? this.rol,
+      modulos: modulos ?? this.modulos,
     );
   }
 
   factory Usuario.fromJson(Map<String, dynamic> json) {
     final nombre = '${json['nombre'] ?? json['nombre_completo'] ?? ''}';
+    final modulosRaw = json['modulos'];
     return Usuario(
       id: '${json['id'] ?? ''}',
       nombreCompleto: nombre,
@@ -42,6 +67,9 @@ class Usuario {
       escuelaProfesional: '${json['escuela_profesional'] ?? ''}',
       codigo: '${json['codigo'] ?? ''}',
       rol: '${json['rol'] ?? 'estudiante'}',
+      modulos: modulosRaw is List
+          ? modulosRaw.whereType<String>().toList(growable: false)
+          : const [],
     );
   }
 
@@ -53,6 +81,7 @@ class Usuario {
       'escuela_profesional': escuelaProfesional,
       'codigo': codigo,
       'rol': rol,
+      'modulos': modulos,
     };
   }
 
@@ -65,7 +94,8 @@ class Usuario {
             other.correo == correo &&
             other.escuelaProfesional == escuelaProfesional &&
             other.codigo == codigo &&
-            other.rol == rol;
+            other.rol == rol &&
+            _mismaLista(other.modulos, modulos);
   }
 
   @override
@@ -77,6 +107,15 @@ class Usuario {
       escuelaProfesional,
       codigo,
       rol,
+      Object.hashAll(modulos),
     );
+  }
+
+  static bool _mismaLista(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 }

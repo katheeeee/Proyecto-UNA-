@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/tema.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../datos/rutas_transporte.dart';
 import '../modelos/destino_interprovincial.dart';
 import '../modelos/ruta_transporte.dart';
 import '../providers/transporte_provider.dart';
+import 'admin_destinos_screen.dart';
+import 'recordatorios_transporte_screen.dart';
 
 class TransporteScreen extends StatefulWidget {
   const TransporteScreen({super.key});
@@ -28,11 +31,28 @@ class _TransporteScreenState extends State<TransporteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final esGestor =
+        context.watch<AuthProvider>().usuario?.puedeGestionar('transporte') ??
+        false;
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Transporte universitario'),
+          actions: [
+            if (esGestor)
+              IconButton(
+                tooltip: 'Administrar destinos',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AdminDestinosScreen(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.edit_outlined),
+              ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Bus urbano'),
@@ -42,6 +62,17 @@ class _TransporteScreenState extends State<TransporteScreen> {
         ),
         body: const TabBarView(
           children: [_BusUrbanoTab(), _BusInterprovincialTab()],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const RecordatoriosTransporteScreen(),
+              ),
+            );
+          },
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Recordarme'),
         ),
       ),
     );

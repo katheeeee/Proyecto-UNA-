@@ -5,8 +5,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/tema.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../modelos/servicio_social.dart';
 import '../providers/servicio_social_provider.dart';
+import 'admin_social_screen.dart';
+import '../../medico/pantallas/recordatorios_salud_screen.dart';
 
 class ServicioSocialScreen extends StatefulWidget {
   const ServicioSocialScreen({super.key});
@@ -28,10 +31,25 @@ class _ServicioSocialScreenState extends State<ServicioSocialScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ServicioSocialProvider>();
     final servicio = provider.servicio;
+    final esGestor =
+        context.watch<AuthProvider>().usuario?.puedeGestionar('social') ??
+        false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Servicio social'),
         actions: [
+          if (esGestor)
+            IconButton(
+              tooltip: 'Administrar servicio social',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AdminSocialScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.edit_outlined),
+            ),
           IconButton(
             onPressed: provider.cargando
                 ? null
@@ -175,6 +193,31 @@ class _ServicioSocialScreenState extends State<ServicioSocialScreen> {
             onPressed: () => _abrirMapa(context, servicio),
             icon: const Icon(Icons.map_outlined),
             label: const Text('Cómo llegar'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const RecordatoriosSaludScreen(
+                    servicio: 'social',
+                    nombreServicio: 'Servicio social',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: const Text('Mis recordatorios'),
+          ),
+          const SizedBox(height: 8),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Puedes crear recordatorios puntuales o semanales dentro del horario de atención (lunes a viernes, 07:30 a 14:30).',
+                style: TextStyle(color: TemaApp.textoSecundario),
+              ),
+            ),
           ),
         ],
       ),

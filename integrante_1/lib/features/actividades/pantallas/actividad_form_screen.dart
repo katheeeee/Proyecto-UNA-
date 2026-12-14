@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/notificaciones/notificaciones_service.dart';
 import '../../../core/tema.dart';
 import '../../auth/modelos/actividad.dart';
+import '../../horario/providers/horario_provider.dart';
+import '../../horario/utilidades/curso_en_curso.dart';
 import '../providers/actividades_provider.dart';
 
 class ActividadFormScreen extends StatefulWidget {
@@ -22,6 +25,8 @@ class _ActividadFormScreenState extends State<ActividadFormScreen> {
   late TipoActividad _tipo;
   late DateTime _fecha;
   late TimeOfDay _hora;
+  bool _cursoManual = false;
+  bool _sugerenciaAplicada = false;
 
   bool get _editando => widget.actividad != null;
 
@@ -36,6 +41,10 @@ class _ActividadFormScreenState extends State<ActividadFormScreen> {
     final base = a?.fechaEntrega ?? DateTime.now().add(const Duration(days: 1));
     _fecha = DateTime(base.year, base.month, base.day);
     _hora = TimeOfDay(hour: base.hour, minute: base.minute);
+    if (a == null) {
+      final horario = context.read<HorarioProvider>();
+      if (horario.bloques.isEmpty) horario.cargar();
+    }
   }
 
   @override
@@ -69,10 +78,20 @@ class _ActividadFormScreenState extends State<ActividadFormScreen> {
   Future<void> _guardar() async {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    if (_fechaEntrega.isBefore(DateTime.now())) {
-      _msg('La fecha de entrega debe ser futura.');
-      return;
+    final notificaciones = context.read<NotificacionesService?>();
+    if (notificaciones != null) {
+      final permiso = await notificaciones.solicitarPermiso();
+      if (permiso) {
+        await notificaciones.solicitarPermisoAlarmasExactas();
+        final exactas = await notificaciones.alarmasExactasPermitidas();
+        if (!exactas && mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('Sin alarmas exactas: los recordatorios se programarán de forma aproximada.')));
+        }
+      }
     }
+    if (!mounted) return;
     final provider = context.read<ActividadesProvider>();
     final ok = await provider.guardar(
       id: widget.actividad?.id,
@@ -101,6 +120,18 @@ class _ActividadFormScreenState extends State<ActividadFormScreen> {
   @override
   Widget build(BuildContext context) {
     final guardando = context.watch<ActividadesProvider>().guardando;
+    if (!_editando && !_cursoManual && _curso.text.isEmpty) {
+      final sugerido = cursoSugeridoAhora(
+        context.watch<HorarioProvider>().bloques,
+      );
+      if (sugerido != null && !_sugerenciaAplicada) {
+        _sugerenciaAplicada = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _cursoManual || _curso.text.isNotEmpty) return;
+          setState(() => _curso.text = sugerido);
+        });
+      }
+    }
     return Scaffold(
       appBar: AppBar(title: Text(_editando ? 'Editar actividad' : 'Nueva actividad')),
       body: SafeArea(
@@ -133,9 +164,22 @@ class _ActividadFormScreenState extends State<ActividadFormScreen> {
                         TextFormField(
                           controller: _curso,
                           textCapitalization: TextCapitalization.words,
+                          onChanged: (_) {
+                            if (!_cursoManual && !_editando) {
+                              setState(() => _cursoManual = true);
+                            }
+                          },
                           decoration: const InputDecoration(labelText: 'Curso', prefixIcon: Icon(Icons.book_outlined)),
                           validator: (v) => (v == null || v.trim().isEmpty) ? 'Ingresa el curso' : null,
                         ),
+                        if (!_editando && _curso.text.isNotEmpty && !_cursoManual)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            child: Text(
+                              'Sugerido por tu horario (puedes cambiarlo)',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: TemaApp.textoSecundario),
+                            ),
+                          ),
                         const SizedBox(height: 14),
                         DropdownButtonFormField<TipoActividad>(
                           initialValue: _tipo,

@@ -36,12 +36,46 @@ class RepositorioAdminUsuariosApi implements RepositorioAdminUsuarios {
     } on DioException catch (e) { throw _conv(e); }
   }
 
+  @override
+  Future<UsuarioAdmin> crear({
+    required String nombre,
+    required String correo,
+    required String contrasena,
+    required String rol,
+  }) async {
+    try {
+      final r = await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaAdminUsuarios,
+        data: {
+          'nombre': nombre,
+          'correo': correo,
+          'contrasena': contrasena,
+          'rol': rol,
+        },
+      );
+      return UsuarioAdmin.fromJson(_map(r.data));
+    } on DioException catch (e) { throw _conv(e); }
+  }
+
   Map<String, dynamic> _map(Object? d) => d is Map<String, dynamic> ? d : d is Map ? Map<String, dynamic>.from(d) : const {};
 
   ExcepcionAuth _conv(DioException e) {
     final c = e.response?.statusCode;
     final d = e.response?.data;
-    if (d is Map && d['detail'] is String) return ExcepcionAuth(d['detail'] as String, codigo: 'http_$c');
+    if (d is Map) {
+      final detalle = d['detail'];
+      if (detalle is String && detalle.isNotEmpty) {
+        return ExcepcionAuth(detalle, codigo: 'http_$c');
+      }
+      for (final valor in d.values) {
+        if (valor is List && valor.isNotEmpty && valor.first is String) {
+          return ExcepcionAuth(valor.first as String, codigo: 'http_$c');
+        }
+        if (valor is String && valor.isNotEmpty) {
+          return ExcepcionAuth(valor, codigo: 'http_$c');
+        }
+      }
+    }
     if (c == 403) return const ExcepcionAuth('No tienes permisos de administrador.', codigo: 'forbidden');
     if (c == null) return const ExcepcionAuth('No se pudo conectar con el servidor. Inténtalo de nuevo.', codigo: 'sin_conexion');
     return ExcepcionAuth('Error del servidor ($c). Inténtalo de nuevo.', codigo: 'http_$c');

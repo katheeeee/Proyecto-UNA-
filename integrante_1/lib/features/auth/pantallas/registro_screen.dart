@@ -63,6 +63,24 @@ class _RegistroScreenState extends State<RegistroScreen> {
     context.go(RutasApp.bienvenida);
   }
 
+  Future<void> _enviarGoogle() async {
+    FocusScope.of(context).unfocus();
+    final auth = context.read<AuthProvider>();
+    final exito = await auth.iniciarSesionConGoogle();
+    if (!mounted || !exito) {
+      if (mounted) {
+        final mensaje = context.read<AuthProvider>().error;
+        if (mensaje != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(mensaje)));
+        }
+      }
+      return;
+    }
+    context.go(RutasApp.bienvenida);
+  }
+
   void _irALogin() {
     context.read<AuthProvider>().limpiarError();
     context.go(RutasApp.login);
@@ -232,6 +250,22 @@ class _RegistroScreenState extends State<RegistroScreen> {
                                               ),
                                             )
                                           : const Text('Continuar'),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: OutlinedButton.icon(
+                                      onPressed: auth.procesando
+                                          ? null
+                                          : _enviarGoogle,
+                                      icon: const Icon(Icons.login),
+                                      label: const Text('Registrarse con Google'),
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: TemaApp.crema,
+                                        foregroundColor: TemaApp.verdeOscuro,
+                                        side: const BorderSide(color: TemaApp.crema),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 20),

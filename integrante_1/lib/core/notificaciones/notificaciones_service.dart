@@ -3,10 +3,21 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+class ResultadoProgramacion {
+  const ResultadoProgramacion({
+    required this.programada,
+    required this.usaExactas,
+  });
+
+  final bool programada;
+  final bool usaExactas;
+}
+
 class NotificacionesService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _inicializado = false;
+  bool? _alarmasExactasPermitidas;
 
   bool get _soportado =>
       !kIsWeb &&
@@ -25,13 +36,64 @@ class NotificacionesService {
   }
 
   Future<bool> solicitarPermiso() async {
-    if (kIsWeb) return false;
+    if (!_soportado) return false;
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
     final permitido = await android?.requestNotificationsPermission();
-    return permitido ?? false;
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    final permitidoIos = await ios?.requestPermissions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+    return permitido ?? permitidoIos ?? false;
+  }
+
+  Future<bool> solicitarPermisoAlarmasExactas() async {
+    if (!_soportado) return false;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return true;
+    final concedido = await android.requestExactAlarmsPermission();
+    _alarmasExactasPermitidas = concedido ?? _alarmasExactasPermitidas;
+    return _alarmasExactasPermitidas ?? false;
+  }
+
+  Future<bool> alarmasExactasPermitidas() async {
+    if (!_soportado) return false;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return true;
+    final permitido = await android.canScheduleExactNotifications();
+    _alarmasExactasPermitidas = permitido ?? false;
+    return _alarmasExactasPermitidas ?? false;
+  }
+
+  Future<bool> notificacionesPermitidas() async {
+    if (!_soportado) return false;
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return true;
+    final enabled = await android.areNotificationsEnabled();
+    return enabled ?? false;
+  }
+
+  Future<AndroidScheduleMode> _modo() async {
+    final exactas = await alarmasExactasPermitidas();
+    return exactas
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
   }
 
   Future<void> activarRecordatorio({
@@ -78,14 +140,76 @@ class NotificacionesService {
           priority: Priority.high,
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await _modo(),
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
     );
   }
 
+  Future<bool> programarSemanal({
+    required int id,
+    required String titulo,
+    required String cuerpo,
+    required tz.TZDateTime fecha,
+    required String canalId,
+    required String canalNombre,
+    required String canalDescripcion,
+  }) async {
+    if (!_soportado) return false;
+    if (!_inicializado) await inicializar();
+    await _plugin.zonedSchedule(
+      id: id,
+      title: titulo,
+      body: cuerpo,
+      scheduledDate: fecha,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          canalId,
+          canalNombre,
+          channelDescription: canalDescripcion,
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
+      ),
+      androidScheduleMode: await _modo(),
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+    );
+    return true;
+  }
+
   Future<void> desactivarRecordatorio(int id) async {
-    if (!_inicializado) return;
+    await cancelar(id);
+  }
+
+  Future<void> cancelar(int id) async {
+    if (!_inicializado && _soportado) await inicializar();
+    if (!_soportado) return;
     await _plugin.cancel(id: id);
+  }
+
+  Future<void> mostrarAhora({
+    required int id,
+    required String titulo,
+    required String cuerpo,
+    String canalId = 'unaplus_push',
+    String canalNombre = 'Avisos UNA+',
+    String canalDescripcion = 'Avisos y notificaciones de UNA+',
+  }) async {
+    if (!_soportado) return;
+    if (!_inicializado) await inicializar();
+    await _plugin.show(
+      id: id,
+      title: titulo,
+      body: cuerpo,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          canalId,
+          canalNombre,
+          channelDescription: canalDescripcion,
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
+      ),
+    );
   }
 
   Future<bool> programarRecordatorioActividad({
@@ -95,28 +219,45 @@ class NotificacionesService {
     required DateTime fechaEntrega,
     required Duration anticipacion,
   }) async {
+    return programarEn(
+      id: id,
+      titulo: 'Entrega próxima',
+      cuerpo: '$tituloActividad · $curso',
+      fecha: fechaEntrega.subtract(anticipacion),
+      canalId: 'unaplus_actividades',
+      canalNombre: 'Recordatorios de actividades',
+      canalDescripcion: 'Avisos antes de la entrega de tus actividades',
+    );
+  }
+
+  Future<bool> programarEn({
+    required int id,
+    required String titulo,
+    required String cuerpo,
+    required DateTime fecha,
+    required String canalId,
+    required String canalNombre,
+    required String canalDescripcion,
+  }) async {
     if (!_soportado) return false;
     if (!_inicializado) await inicializar();
-    final programada = tz.TZDateTime.from(
-      fechaEntrega,
-      tz.local,
-    ).subtract(anticipacion);
+    final programada = tz.TZDateTime.from(fecha, tz.local);
     if (!programada.isAfter(tz.TZDateTime.now(tz.local))) return false;
     await _plugin.zonedSchedule(
       id: id,
-      title: 'Entrega próxima',
-      body: '$tituloActividad · $curso',
+      title: titulo,
+      body: cuerpo,
       scheduledDate: programada,
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'unaplus_actividades',
-          'Recordatorios de actividades',
-          channelDescription: 'Avisos antes de la entrega de tus actividades',
+          canalId,
+          canalNombre,
+          channelDescription: canalDescripcion,
           importance: Importance.max,
           priority: Priority.high,
         ),
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: await _modo(),
     );
     return true;
   }

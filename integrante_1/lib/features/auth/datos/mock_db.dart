@@ -89,6 +89,13 @@ class MockDb {
       categoria: 'social',
       activo: true,
     ),
+    const Servicio(
+      id: 5,
+      nombre: 'Eventos universitarios',
+      descripcion: 'Eventos y actividades organizadas por la universidad.',
+      categoria: 'avisos',
+      activo: true,
+    ),
   ];
   final List<Aviso> avisos = [];
   final List<UsuarioAdmin> usuariosAdmin = [

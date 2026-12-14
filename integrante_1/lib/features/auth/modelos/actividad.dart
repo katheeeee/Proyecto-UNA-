@@ -43,7 +43,8 @@ class Actividad {
       curso: '${json['curso'] ?? ''}',
       tipo: TipoActividad.desdeApi('${json['tipo'] ?? 'tarea'}'),
       fechaEntrega:
-          DateTime.tryParse('${json['fecha_entrega'] ?? ''}') ?? DateTime.now(),
+          DateTime.tryParse('${json['fecha_entrega'] ?? ''}')?.toLocal() ??
+              DateTime.now(),
       completada: json['completada'] == true,
       descripcion: '${json['descripcion'] ?? ''}',
     );

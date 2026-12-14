@@ -914,38 +914,46 @@ class _TarjetaServicios extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _Acceso(
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 132,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              children: [
+                _Acceso(
                   icono: Icons.directions_bus_outlined,
                   etiqueta: 'Transporte universitario',
                   onTap: () => context.push(RutasApp.transporte),
                 ),
-              ),
-              Expanded(
-                child: _Acceso(
+                _Acceso(
+                  icono: Icons.restaurant_outlined,
+                  etiqueta: 'Comedor universitario',
+                  onTap: () => context.push(RutasApp.comedor),
+                ),
+                _Acceso(
                   icono: Icons.medical_services_outlined,
                   etiqueta: 'Servicio médico',
                   onTap: () => context.push(RutasApp.medico),
                 ),
-              ),
-              Expanded(
-                child: _Acceso(
+                _Acceso(
                   icono: Icons.volunteer_activism_outlined,
                   etiqueta: 'Servicio social',
                   onTap: () => context.push(RutasApp.servicioSocial),
                 ),
-              ),
-              Expanded(
-                child: _Acceso(
+                _Acceso(
                   icono: Icons.campaign_outlined,
                   etiqueta: 'Avisos',
                   onTap: () => context.push(RutasApp.avisos),
                 ),
-              ),
-            ],
+                _Acceso(
+                  icono: Icons.grid_view_outlined,
+                  etiqueta: 'Ver todo',
+                  onTap: onVerTodo,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -964,33 +972,36 @@ class _Acceso extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: TemaApp.menta.withValues(alpha: 0.45),
-                shape: BoxShape.circle,
+    return SizedBox(
+      width: 88,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Column(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: TemaApp.menta.withValues(alpha: 0.45),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icono, color: TemaApp.verdeOscuro),
               ),
-              child: Icon(icono, color: TemaApp.verdeOscuro),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              etiqueta,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: TemaApp.textoSecundario,
-                fontSize: 11,
-                height: 1.2,
+              const SizedBox(height: 8),
+              Text(
+                etiqueta,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: TemaApp.textoSecundario,
+                  fontSize: 11,
+                  height: 1.2,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

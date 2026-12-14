@@ -2,11 +2,14 @@ import 'package:flutter/foundation.dart';
 
 import '../../auth/repositorios/excepcion_auth.dart';
 import '../modelos/comedor.dart';
+import '../modelos/preferencia_comedor.dart';
 import '../repositorios/repositorio_comedor.dart';
+import '../servicios/recordatorio_comedor_service.dart';
 
 class ComedorProvider extends ChangeNotifier {
-  ComedorProvider(this._repo);
+  ComedorProvider(this._repo, {this.recordatorios});
   final RepositorioComedor _repo;
+  final RecordatorioComedorService? recordatorios;
 
   bool _cargandoMenu = false;
   bool _cargandoObjetos = false;
@@ -17,6 +20,7 @@ class ComedorProvider extends ChangeNotifier {
   Map<String, String> _horarios = const {};
   List<ObjetoExtraviado> _objetos = const [];
   String _filtroTipo = '';
+  PreferenciaComedor _preferencia = PreferenciaComedor.ninguna;
 
   bool get cargandoMenu => _cargandoMenu;
   bool get cargandoObjetos => _cargandoObjetos;
@@ -27,6 +31,7 @@ class ComedorProvider extends ChangeNotifier {
   Map<String, String> get horarios => Map.unmodifiable(_horarios);
   List<ObjetoExtraviado> get objetos => List.unmodifiable(_objetos);
   String get filtroTipo => _filtroTipo;
+  PreferenciaComedor get preferencia => _preferencia;
 
   List<ObjetoExtraviado> get objetosFiltrados {
     if (_filtroTipo.isEmpty) return objetos;
@@ -48,6 +53,8 @@ class ComedorProvider extends ChangeNotifier {
       final r = await _repo.obtenerMenu();
       _menus = r.menus;
       _horarios = r.horarios;
+      _preferencia = await recordatorios?.obtener() ?? PreferenciaComedor.ninguna;
+      await recordatorios?.sincronizar(horarios: _horarios);
     } on ExcepcionAuth catch (e) {
       _errorMenu = e.mensaje;
       _menus = const [];
@@ -58,6 +65,37 @@ class ComedorProvider extends ChangeNotifier {
       _horarios = const {};
     } finally {
       _cargandoMenu = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> guardarPreferencia(String turno) async {
+    _preferencia = PreferenciaComedor(turno: turno);
+    notifyListeners();
+    await recordatorios?.guardar(_preferencia);
+    await recordatorios?.sincronizar(horarios: _horarios);
+  }
+
+  Future<bool> guardarMenu({
+    required String dia,
+    required String comida,
+    required List<String> platos,
+  }) async {
+    _guardando = true;
+    _errorMenu = null;
+    notifyListeners();
+    try {
+      await _repo.guardarMenu(dia: dia, comida: comida, platos: platos);
+      await cargarMenu();
+      return true;
+    } on ExcepcionAuth catch (e) {
+      _errorMenu = e.mensaje;
+      return false;
+    } catch (_) {
+      _errorMenu = 'No se pudo guardar el menú.';
+      return false;
+    } finally {
+      _guardando = false;
       notifyListeners();
     }
   }

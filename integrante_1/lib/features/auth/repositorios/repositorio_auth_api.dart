@@ -35,6 +35,24 @@ class RepositorioAuthApi implements RepositorioAuth {
   }
 
   @override
+  Future<Sesion> iniciarSesionConGoogle({required String idToken}) async {
+    try {
+      final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaLoginGoogle,
+        data: {'id_token': idToken},
+      );
+      return Sesion.fromJson(_mapa(respuesta.data));
+    } on DioException catch (error) {
+      throw _convertir(error);
+    } catch (_) {
+      throw const ExcepcionAuth(
+        'No se pudo conectar con el servidor. Inténtalo de nuevo.',
+        codigo: 'sin_conexion',
+      );
+    }
+  }
+
+  @override
   Future<void> registrar({
     required String nombreCompleto,
     required String correo,

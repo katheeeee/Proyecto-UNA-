@@ -208,6 +208,18 @@ class _HorarioFotoScreenState extends State<HorarioFotoScreen> {
                       )
                     : const Text('Analizar horario'),
               ),
+              if (analizando) ...[
+                const SizedBox(height: 10),
+                const Text(
+                  'Esto puede tardar unos segundos. No cierres esta pantalla.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: TemaApp.textoSecundario,
+                    fontSize: 12,
+                    height: 1.3,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               TextButton(
                 onPressed: analizando

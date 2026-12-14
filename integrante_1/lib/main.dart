@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +8,8 @@ import 'core/almacen_sesion.dart';
 import 'core/cliente_dio.dart';
 import 'core/constantes.dart';
 import 'core/notificaciones/notificaciones_service.dart';
+import 'core/notificaciones/preferencias_notificaciones.dart';
+import 'core/notificaciones/programador_recordatorios.dart';
 import 'core/notificaciones/servicio_dispositivo_push.dart';
 import 'core/rutas.dart';
 import 'core/tema.dart';
@@ -27,10 +30,12 @@ import 'features/comedor/providers/comedor_provider.dart';
 import 'features/comedor/repositorios/repositorio_comedor.dart';
 import 'features/comedor/repositorios/repositorio_comedor_api.dart';
 import 'features/comedor/repositorios/repositorio_comedor_mock.dart';
+import 'features/comedor/servicios/recordatorio_comedor_service.dart';
 import 'features/medico/providers/medico_provider.dart';
 import 'features/medico/repositorios/repositorio_medico.dart';
 import 'features/medico/repositorios/repositorio_medico_api.dart';
 import 'features/medico/repositorios/repositorio_medico_mock.dart';
+import 'features/medico/servicios/recordatorio_medico_service.dart';
 
 import 'features/servicio_social/providers/servicio_social_provider.dart';
 import 'features/servicio_social/repositorios/repositorio_servicio_social.dart';
@@ -69,7 +74,14 @@ Future<void> main() async {
 
   final notificaciones = NotificacionesService();
   await notificaciones.inicializar();
+  final push = ServicioDispositivoPush(notificaciones: notificaciones);
+  await push.inicializar();
   final recordatoriosClase = RecordatoriosClaseService(notificaciones);
+  final preferenciasNotificaciones = PreferenciasNotificaciones();
+  final programadorRecordatorios = ProgramadorRecordatorios(
+    notificaciones: notificaciones,
+    preferencias: preferenciasNotificaciones,
+  );
 
   final almacen = AlmacenSesion();
   final cliente = ClienteDio(almacen);
@@ -118,7 +130,6 @@ Future<void> main() async {
   cliente.onTokenExpirado = auth.cerrarSesion;
   await auth.init();
 
-  const push = ServicioDispositivoPush();
   if (auth.autenticado) {
     await push.registrar(repoRecordatorios);
   }
@@ -142,6 +153,8 @@ Future<void> main() async {
       notificaciones: notificaciones,
       recordatoriosClase: recordatoriosClase,
       servicioPush: push,
+      programadorRecordatorios: programadorRecordatorios,
+      preferenciasNotificaciones: preferenciasNotificaciones,
     ),
   );
 }
@@ -166,6 +179,8 @@ class UNAPlusApp extends StatefulWidget {
     this.notificaciones,
     this.recordatoriosClase,
     this.servicioPush,
+    this.programadorRecordatorios,
+    this.preferenciasNotificaciones,
   });
 
   final AlmacenSesion almacen;
@@ -185,6 +200,8 @@ class UNAPlusApp extends StatefulWidget {
   final NotificacionesService? notificaciones;
   final RecordatoriosClaseService? recordatoriosClase;
   final ServicioDispositivoPush? servicioPush;
+  final ProgramadorRecordatorios? programadorRecordatorios;
+  final PreferenciasNotificaciones? preferenciasNotificaciones;
 
   @override
   State<UNAPlusApp> createState() => _UNAPlusAppState();
@@ -200,16 +217,52 @@ class _UNAPlusAppState extends State<UNAPlusApp> {
     _router = crearRouter(widget.auth);
     _autenticadoPrevio = widget.auth.autenticado;
     widget.auth.addListener(_onAuthCambio);
+    if (_autenticadoPrevio) {
+      _sincronizarRecordatorios();
+    }
   }
 
   void _onAuthCambio() {
     final actual = widget.auth.autenticado;
     if (actual && !_autenticadoPrevio) {
       widget.servicioPush?.registrar(widget.repositorioRecordatorios);
+      _sincronizarRecordatorios();
     } else if (!actual && _autenticadoPrevio) {
       widget.servicioPush?.eliminar(widget.repositorioRecordatorios);
     }
     _autenticadoPrevio = actual;
+  }
+
+  Future<void> _sincronizarRecordatorios() async {
+    final programador = widget.programadorRecordatorios;
+    final recordatoriosClase = widget.recordatoriosClase;
+    if (programador == null || recordatoriosClase == null) return;
+    try {
+      final actividades = await widget.repositorioActividades.listar(pendientes: false);
+      final horario = await widget.repositorioHorario.listar();
+      await programador.sincronizarActividades(
+        actividades
+            .map(
+              (a) => ActividadRecordatorioFuente(
+                id: a.id,
+                titulo: a.titulo,
+                curso: a.curso,
+                tipo: a.tipo.valorApi,
+                fechaEntrega: a.fechaEntrega,
+                completada: a.completada,
+              ),
+            )
+            .toList(),
+      );
+      await recordatoriosClase.sincronizar(horario);
+      if (widget.notificaciones != null) {
+        final salud = RecordatorioMedicoService(
+          notificaciones: widget.notificaciones!,
+          preferencias: widget.preferenciasNotificaciones ?? PreferenciasNotificaciones(),
+        );
+        await salud.sincronizar();
+      }
+    } catch (_) {}
   }
 
   @override
@@ -253,6 +306,10 @@ class _UNAPlusAppState extends State<UNAPlusApp> {
           Provider<NotificacionesService>.value(value: widget.notificaciones!),
         if (widget.servicioPush != null)
           Provider<ServicioDispositivoPush>.value(value: widget.servicioPush!),
+        if (widget.programadorRecordatorios != null)
+          Provider<ProgramadorRecordatorios>.value(value: widget.programadorRecordatorios!),
+        if (widget.preferenciasNotificaciones != null)
+          Provider<PreferenciasNotificaciones>.value(value: widget.preferenciasNotificaciones!),
         ChangeNotifierProvider<AuthProvider>.value(value: widget.auth),
         ChangeNotifierProvider<PerfilProvider>(
           create: (context) => PerfilProvider(
@@ -273,8 +330,10 @@ class _UNAPlusAppState extends State<UNAPlusApp> {
           ),
         ),
         ChangeNotifierProvider<ActividadesProvider>(
-          create: (context) =>
-              ActividadesProvider(context.read<RepositorioActividades>()),
+          create: (context) => ActividadesProvider(
+            context.read<RepositorioActividades>(),
+            recordatorios: widget.programadorRecordatorios,
+          )..cargar(),
         ),
         ChangeNotifierProvider<RecordatoriosProvider>(
           create: (context) =>
@@ -293,8 +352,15 @@ class _UNAPlusAppState extends State<UNAPlusApp> {
               AdminUsuariosProvider(context.read<RepositorioAdminUsuarios>()),
         ),
         ChangeNotifierProvider<ComedorProvider>(
-          create: (context) =>
-              ComedorProvider(context.read<RepositorioComedor>()),
+          create: (context) => ComedorProvider(
+            context.read<RepositorioComedor>(),
+            recordatorios: widget.notificaciones == null
+                ? null
+                : RecordatorioComedorService(
+                    notificaciones: widget.notificaciones!,
+                    preferencias: widget.preferenciasNotificaciones ?? PreferenciasNotificaciones(),
+                  ),
+          )..cargarMenu(),
         ),
         ChangeNotifierProvider<MedicoProvider>(
           create: (context) =>
@@ -315,6 +381,13 @@ class _UNAPlusAppState extends State<UNAPlusApp> {
         title: 'UNA+',
         debugShowCheckedModeBanner: false,
         theme: TemaApp.claro,
+        locale: const Locale('es', 'PE'),
+        supportedLocales: const [Locale('es', 'PE')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         routerConfig: _router,
       ),
     );

@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 
 import '../../auth/modelos/actividad.dart';
 import '../../auth/repositorios/excepcion_auth.dart';
+import '../../../core/notificaciones/modelos_recordatorio.dart';
+import '../../../core/notificaciones/programador_recordatorios.dart';
 import '../repositorios/repositorio_actividades.dart';
 
 class ActividadesProvider extends ChangeNotifier {
-  ActividadesProvider(this._repositorio);
+  ActividadesProvider(this._repositorio, {this.recordatorios});
 
   final RepositorioActividades _repositorio;
+  final ProgramadorRecordatorios? recordatorios;
 
   bool _cargando = false;
   bool _guardando = false;
@@ -35,6 +38,7 @@ class ActividadesProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _actividades = await _repositorio.listar(pendientes: _soloPendientes);
+      await _sincronizarRecordatorios();
     } on ExcepcionAuth catch (e) {
       _error = e.mensaje;
       _actividades = const [];
@@ -45,6 +49,30 @@ class ActividadesProvider extends ChangeNotifier {
       _cargando = false;
       notifyListeners();
     }
+  }
+
+  Future<void> sincronizarRecordatorios() async {
+    await _sincronizarRecordatorios();
+  }
+
+  Future<void> _sincronizarRecordatorios() async {
+    final servicio = recordatorios;
+    if (servicio == null) return;
+    try {
+      final todas = await _repositorio.listar(pendientes: false);
+      await servicio.sincronizarActividades(todas.map(_fuente).toList());
+    } catch (_) {}
+  }
+
+  ActividadRecordatorioFuente _fuente(Actividad a) {
+    return ActividadRecordatorioFuente(
+      id: a.id,
+      titulo: a.titulo,
+      curso: a.curso,
+      tipo: a.tipo.valorApi,
+      fechaEntrega: a.fechaEntrega,
+      completada: a.completada,
+    );
   }
 
   Future<bool> guardar({
@@ -69,12 +97,17 @@ class ActividadesProvider extends ChangeNotifier {
         descripcion: descripcion.trim(),
         completada: completada,
       );
-      if (id == null) {
-        await _repositorio.crear(actividad);
-      } else {
-        await _repositorio.actualizar(actividad);
-      }
+      final Actividad guardada = id == null
+          ? await _repositorio.crear(actividad)
+          : await _repositorio.actualizar(actividad);
       await cargar();
+      final servicio = recordatorios;
+      if (servicio != null) {
+        await servicio.sincronizarActividades([
+          ..._actividades.map(_fuente).where((e) => e.id != guardada.id),
+          _fuente(guardada),
+        ]);
+      }
       return true;
     } on ExcepcionAuth catch (e) {
       _error = e.mensaje;
@@ -99,8 +132,15 @@ class ActividadesProvider extends ChangeNotifier {
         descripcion: actividad.descripcion,
         completada: completada,
       );
-      await _repositorio.actualizar(actualizada);
+      final guardada = await _repositorio.actualizar(actualizada);
       await cargar();
+      final servicio = recordatorios;
+      if (servicio != null) {
+        await servicio.sincronizarActividades([
+          ..._actividades.map(_fuente).where((e) => e.id != guardada.id),
+          _fuente(guardada),
+        ]);
+      }
       return true;
     } on ExcepcionAuth catch (e) {
       _error = e.mensaje;
@@ -116,6 +156,7 @@ class ActividadesProvider extends ChangeNotifier {
   Future<bool> eliminar(int id) async {
     try {
       await _repositorio.eliminar(id);
+      await recordatorios?.cancelarPorOrigen(TipoOrigenRecordatorio.actividad, '$id');
       _actividades = _actividades.where((a) => a.id != '$id').toList();
       notifyListeners();
       return true;

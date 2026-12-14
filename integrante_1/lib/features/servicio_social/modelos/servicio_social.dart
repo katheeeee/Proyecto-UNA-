@@ -72,6 +72,28 @@ class ServicioSocialInfo {
     );
   }
 
+  ServicioSocialInfo copyWith({
+    int? id,
+    String? nombre,
+    String? descripcion,
+    String? ubicacion,
+    double? latitud,
+    double? longitud,
+    String? correo,
+    String? telefono,
+  }) {
+    return ServicioSocialInfo(
+      id: id ?? this.id,
+      nombre: nombre ?? this.nombre,
+      descripcion: descripcion ?? this.descripcion,
+      ubicacion: ubicacion ?? this.ubicacion,
+      latitud: latitud ?? this.latitud,
+      longitud: longitud ?? this.longitud,
+      correo: correo ?? this.correo,
+      telefono: telefono ?? this.telefono,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'nombre': nombre,

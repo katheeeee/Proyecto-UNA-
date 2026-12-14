@@ -7,6 +7,7 @@ import '../../../core/tema.dart';
 import '../../auth/modelos/usuario.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/perfil_provider.dart';
+import 'notificaciones_perfil_screen.dart';
 
 class PerfilScreen extends StatelessWidget {
   const PerfilScreen({super.key});
@@ -68,7 +69,7 @@ class PerfilScreen extends StatelessWidget {
           ? const Center(child: CircularProgressIndicator())
           : Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 130),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 520),
                   child: Column(
@@ -114,7 +115,19 @@ class PerfilScreen extends StatelessWidget {
                         label: const Text('Editar perfil'),
                       ),
                       const SizedBox(height: 12),
-                      if (usuario.rol == 'administrador') ...[
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const NotificacionesPerfilScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.notifications_outlined),
+                        label: const Text('Notificaciones'),
+                      ),
+                      const SizedBox(height: 12),
+                      if (usuario.esSuperadmin) ...[
                         OutlinedButton.icon(
                           onPressed: () => context.push(RutasApp.adminUsuarios),
                           icon: const Icon(Icons.admin_panel_settings_outlined),
@@ -205,7 +218,7 @@ class _TarjetaEncabezado extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                'Estudiante UNA',
+                usuario.rolEtiqueta,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: TemaApp.azulInstitucional,
                   fontWeight: FontWeight.w700,

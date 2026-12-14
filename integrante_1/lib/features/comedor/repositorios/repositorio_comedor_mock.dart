@@ -5,13 +5,19 @@ import 'repositorio_comedor.dart';
 class RepositorioComedorMock implements RepositorioComedor {
   RepositorioComedorMock({MockDb? db}) : _db = db ?? MockDb();
   final MockDb _db;
+  final Map<String, MenuComida> _guardados = {};
+
+  String _clave(String dia, String comida) => '$dia|$comida';
 
   @override
   Future<({Map<String, String> horarios, List<MenuComida> menus})>
   obtenerMenu() async {
+    final menus = _db.menusComedor().where(
+      (m) => !_guardados.containsKey(_clave(m.dia, m.comida)),
+    );
     return (
       horarios: {'desayuno': '06:30-09:00', 'almuerzo': '11:30-14:00'},
-      menus: _db.menusComedor(),
+      menus: [...menus, ..._guardados.values],
     );
   }
 
@@ -45,5 +51,18 @@ class RepositorioComedorMock implements RepositorioComedor {
   @override
   Future<ObjetoExtraviado> marcarResuelto(int id) async {
     return _db.marcarObjetoExtraviadoResuelto(id);
+  }
+
+  @override
+  Future<void> guardarMenu({
+    required String dia,
+    required String comida,
+    required List<String> platos,
+  }) async {
+    _guardados[_clave(dia, comida)] = MenuComida(
+      dia: dia,
+      comida: comida,
+      platos: List.of(platos),
+    );
   }
 }

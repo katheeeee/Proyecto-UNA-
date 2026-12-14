@@ -36,7 +36,8 @@ class _ServiciosScreenState extends State<ServiciosScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ServiciosProvider>();
     final esAdmin =
-        context.watch<AuthProvider>().usuario?.rol == 'administrador';
+        context.watch<AuthProvider>().usuario?.puedeGestionar('servicios') ??
+        false;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Servicios universitarios'),

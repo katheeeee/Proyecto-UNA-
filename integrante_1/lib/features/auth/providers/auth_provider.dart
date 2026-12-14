@@ -1,4 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../../core/constantes.dart';
 
 import '../../../core/almacen_sesion.dart';
 import '../modelos/usuario.dart';
@@ -124,6 +130,100 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } catch (_) {
       _error = 'No se pudo completar el registro. Inténtalo de nuevo.';
+      return false;
+    } finally {
+      _procesando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> iniciarSesionConGoogle() async {
+    _procesando = true;
+    _error = null;
+    notifyListeners();
+    GoogleSignIn? google;
+    try {
+      google = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: Constantes.googleServerClientId.isEmpty
+            ? null
+            : Constantes.googleServerClientId,
+      );
+      final cuenta = await google.signIn().timeout(
+        const Duration(seconds: 60),
+        onTimeout: () => throw TimeoutException('signIn'),
+      );
+      if (cuenta == null) {
+        return false;
+      }
+      final correo = cuenta.email.trim().toLowerCase();
+      if (!correo.endsWith('@est.unap.edu.pe')) {
+        await google.signOut();
+        _error = 'Usa tu correo institucional (@est.unap.edu.pe).';
+        return false;
+      }
+      final authGoogle = await cuenta.authentication.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () => throw TimeoutException('authentication'),
+      );
+      final idToken = authGoogle.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        await google.signOut();
+        _error = 'No se pudo obtener el token de Google. Revisa la configuración (SHA/Web Client ID) y vuelve a generar el google-services.json.';
+        return false;
+      }
+      final sesion = await _repositorio
+          .iniciarSesionConGoogle(idToken: idToken)
+          .timeout(
+            const Duration(seconds: 20),
+            onTimeout: () => throw TimeoutException('backend'),
+          );
+      await _almacen.guardarToken(sesion.token);
+      _token = sesion.token;
+      _usuario = sesion.usuario;
+      _autenticado = true;
+      _mostrarBienvenida = true;
+      return true;
+    } on PlatformException catch (e) {
+      try {
+        await google?.signOut();
+      } catch (_) {}
+      final codigo = e.code.toLowerCase();
+      debugPrint('GoogleSignIn PlatformException code=${e.code} message=${e.message} details=${e.details}');
+      if (codigo == 'sign_in_canceled') {
+        return false;
+      }
+      if (codigo == 'network_error') {
+        _error = 'Sin conexión. Revisa tu internet e inténtalo de nuevo.';
+      } else if (codigo == 'sign_in_failed') {
+        _error = 'No se pudo iniciar sesión con Google (${e.message ?? e.code}). Revisa SHA y google-services.json en Firebase.';
+      } else {
+        _error = 'No se pudo iniciar sesión con Google (${e.code}). Revisa la configuración de Google/Firebase.';
+      }
+      return false;
+    } on TimeoutException catch (e) {
+      try {
+        await google?.signOut();
+      } catch (_) {}
+      final paso = e.message ?? '';
+      if (paso == 'backend') {
+        _error = 'El servidor tardó demasiado en responder. Revisa la conexión con el backend.';
+      } else {
+        _error = 'Google no respondió a tiempo. Revisa la configuración de Firebase/Google (SHA y google-services.json) e inténtalo de nuevo.';
+      }
+      return false;
+    } on ExcepcionAuth catch (excepcion) {
+      try {
+        await google?.signOut();
+      } catch (_) {}
+      _error = excepcion.mensaje;
+      return false;
+    } catch (e) {
+      try {
+        await google?.signOut();
+      } catch (_) {}
+      debugPrint('GoogleSignIn error: $e');
+      _error = 'No se pudo iniciar sesión con Google. (${e.runtimeType})';
       return false;
     } finally {
       _procesando = false;

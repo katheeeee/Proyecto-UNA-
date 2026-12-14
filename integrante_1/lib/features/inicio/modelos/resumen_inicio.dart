@@ -52,7 +52,8 @@ class ResumenInicio {
     }
 
     return ResumenInicio(
-      fecha: DateTime.tryParse('${json['fecha'] ?? ''}') ?? DateTime.now(),
+      fecha: DateTime.tryParse('${json['fecha'] ?? ''}')?.toLocal() ??
+          DateTime.now(),
       clasesHoy: lista('clases_hoy', BloqueHorario.fromJson),
       actividadesPendientes:
           lista('actividades_pendientes', Actividad.fromJson),

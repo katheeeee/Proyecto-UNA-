@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/tema.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../modelos/comedor.dart';
 import '../providers/comedor_provider.dart';
 
@@ -78,6 +79,9 @@ class _MenuTabState extends State<MenuTab> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ComedorProvider>();
+    final esGestor =
+        context.watch<AuthProvider>().usuario?.puedeGestionar('comedor') ??
+        false;
     if (provider.cargandoMenu && provider.menus.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -104,6 +108,44 @@ class _MenuTabState extends State<MenuTab> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Recordarme el comedor',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Elige un turno. Recibirás aviso 5 minutos antes y al abrir (lunes a viernes).',
+                    style: TextStyle(color: TemaApp.textoSecundario),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final t in const [
+                        ('desayuno', 'Desayuno'),
+                        ('almuerzo', 'Almuerzo'),
+                        ('cena', 'Cena'),
+                        ('ninguno', 'Ninguno'),
+                      ])
+                        ChoiceChip(
+                          label: Text(t.$2),
+                          selected: provider.preferencia.turno == t.$1,
+                          onSelected: (_) => context.read<ComedorProvider>().guardarPreferencia(t.$1),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -127,6 +169,7 @@ class _MenuTabState extends State<MenuTab> {
             'Desayuno',
             Icons.free_breakfast,
             const Color(0xFFEA580C),
+            esGestor,
           ),
           _tarjeta(
             provider,
@@ -134,10 +177,47 @@ class _MenuTabState extends State<MenuTab> {
             'Almuerzo',
             Icons.lunch_dining,
             const Color(0xFF059669),
+            esGestor,
           ),
         ],
       ),
     );
+  }
+
+  Future<void> _editarMenu(
+    ComedorProvider provider,
+    String dia,
+    String comida,
+    MenuComida? menu,
+  ) async {
+    final platos = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _EditorMenu(
+        dia: dia,
+        comida: comida,
+        platosIniciales: menu?.platos ?? const [],
+      ),
+    );
+    if (platos == null || !mounted) return;
+    final ok = await provider.guardarMenu(
+      dia: dia,
+      comida: comida,
+      platos: platos,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? 'Menú actualizado.'
+                : (provider.errorMenu ?? 'No se pudo guardar el menú.'),
+          ),
+        ),
+      );
   }
 
   Widget _tarjeta(
@@ -146,6 +226,7 @@ class _MenuTabState extends State<MenuTab> {
     String titulo,
     IconData icono,
     Color color,
+    bool esGestor,
   ) {
     MenuComida? menu;
     for (final m in provider.menus) {
@@ -187,6 +268,12 @@ class _MenuTabState extends State<MenuTab> {
                     ],
                   ),
                 ),
+                if (esGestor)
+                  IconButton(
+                    tooltip: 'Editar menú',
+                    onPressed: () => _editarMenu(provider, _dia, comida, menu),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                  ),
                 if (estado != null)
                   Chip(
                     label: Text(estado, style: const TextStyle(fontSize: 11)),
@@ -248,5 +335,126 @@ class _MenuTabState extends State<MenuTab> {
       if (p.contains(e.key)) return e.value;
     }
     return Icons.restaurant;
+  }
+}
+
+class _EditorMenu extends StatefulWidget {
+  const _EditorMenu({
+    required this.dia,
+    required this.comida,
+    required this.platosIniciales,
+  });
+
+  final String dia;
+  final String comida;
+  final List<String> platosIniciales;
+
+  @override
+  State<_EditorMenu> createState() => _EditorMenuState();
+}
+
+class _EditorMenuState extends State<_EditorMenu> {
+  late final TextEditingController _platos;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _platos = TextEditingController(text: widget.platosIniciales.join('\n'));
+  }
+
+  @override
+  void dispose() {
+    _platos.dispose();
+    super.dispose();
+  }
+
+  void _guardar() {
+    final lista = _platos.text
+        .split('\n')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (lista.isEmpty) {
+      setState(() => _error = 'Agrega al menos un plato.');
+      return;
+    }
+    Navigator.pop(context, lista);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nombreComida = widget.comida == 'desayuno' ? 'Desayuno' : 'Almuerzo';
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Menú de $nombreComida · ${widget.dia}',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: TemaApp.verdeOscuro,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Escribe un plato por línea.',
+              style: TextStyle(color: TemaApp.textoSecundario),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _platos,
+              minLines: 4,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Sopa\nSegundo\nPostre',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _guardar,
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Guardar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

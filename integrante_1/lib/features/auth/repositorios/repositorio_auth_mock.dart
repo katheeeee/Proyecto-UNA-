@@ -46,6 +46,17 @@ class RepositorioAuthMock implements RepositorioAuth {
   }
 
   @override
+  Future<Sesion> iniciarSesionConGoogle({required String idToken}) async {
+    await _esperar();
+    final usuario = _usuarioActual ?? _db.buscarPorCorreo(Constantes.correoPrueba);
+    if (usuario == null) {
+      throw const ExcepcionAuth('No se pudo iniciar sesión con Google.', codigo: 'google_error');
+    }
+    _usuarioActual = usuario;
+    return Sesion(token: _db.generarToken(usuario), usuario: usuario);
+  }
+
+  @override
   Future<void> registrar({
     required String nombreCompleto,
     required String correo,

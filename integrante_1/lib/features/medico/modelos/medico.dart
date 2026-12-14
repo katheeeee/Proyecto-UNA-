@@ -74,6 +74,24 @@ class EspecialidadMedica {
     );
   }
 
+  EspecialidadMedica copyWith({
+    int? id,
+    String? nombre,
+    String? descripcion,
+    String? icono,
+    int? orden,
+    List<HorarioAtencionMedica>? horarios,
+  }) {
+    return EspecialidadMedica(
+      id: id ?? this.id,
+      nombre: nombre ?? this.nombre,
+      descripcion: descripcion ?? this.descripcion,
+      icono: icono ?? this.icono,
+      orden: orden ?? this.orden,
+      horarios: horarios ?? this.horarios,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'nombre': nombre,
@@ -118,6 +136,26 @@ class ServicioMedicoInfo {
       longitud: toDouble(json['longitud']),
       correo: (json['correo'] ?? '').toString(),
       telefono: (json['telefono'] ?? '').toString(),
+    );
+  }
+
+  ServicioMedicoInfo copyWith({
+    int? id,
+    String? nombre,
+    String? ubicacion,
+    double? latitud,
+    double? longitud,
+    String? correo,
+    String? telefono,
+  }) {
+    return ServicioMedicoInfo(
+      id: id ?? this.id,
+      nombre: nombre ?? this.nombre,
+      ubicacion: ubicacion ?? this.ubicacion,
+      latitud: latitud ?? this.latitud,
+      longitud: longitud ?? this.longitud,
+      correo: correo ?? this.correo,
+      telefono: telefono ?? this.telefono,
     );
   }
 

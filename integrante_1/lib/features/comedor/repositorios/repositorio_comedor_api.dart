@@ -96,6 +96,22 @@ class RepositorioComedorApi implements RepositorioComedor {
     }
   }
 
+  @override
+  Future<void> guardarMenu({
+    required String dia,
+    required String comida,
+    required List<String> platos,
+  }) async {
+    try {
+      await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaComedorMenu,
+        data: {'dia': dia, 'comida': comida, 'platos': platos},
+      );
+    } on DioException catch (e) {
+      throw _conv(e);
+    }
+  }
+
   Map<String, dynamic> _map(Object? d) => d is Map<String, dynamic>
       ? d
       : d is Map

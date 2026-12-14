@@ -29,6 +29,26 @@ class DestinoInterprovincial {
     );
   }
 
+  DestinoInterprovincial copyWith({
+    int? id,
+    String? provincia,
+    String? puntoSalida,
+    String? horarios,
+    String? descripcion,
+    bool? activo,
+    int? orden,
+  }) {
+    return DestinoInterprovincial(
+      id: id ?? this.id,
+      provincia: provincia ?? this.provincia,
+      puntoSalida: puntoSalida ?? this.puntoSalida,
+      horarios: horarios ?? this.horarios,
+      descripcion: descripcion ?? this.descripcion,
+      activo: activo ?? this.activo,
+      orden: orden ?? this.orden,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'provincia': provincia,

@@ -8,6 +8,8 @@ abstract class RepositorioAuth {
     required String contrasena,
   });
 
+  Future<Sesion> iniciarSesionConGoogle({required String idToken});
+
   Future<void> registrar({
     required String nombreCompleto,
     required String correo,

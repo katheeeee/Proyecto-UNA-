@@ -14,4 +14,9 @@ abstract class RepositorioComedor {
     required String lugar,
   });
   Future<ObjetoExtraviado> marcarResuelto(int id);
+  Future<void> guardarMenu({
+    required String dia,
+    required String comida,
+    required List<String> platos,
+  });
 }

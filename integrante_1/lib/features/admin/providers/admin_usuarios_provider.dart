@@ -36,4 +36,34 @@ class AdminUsuariosProvider extends ChangeNotifier {
     catch(_){ _error='No se pudo actualizar el usuario.'; return false; }
     finally { _guardando=false; notifyListeners(); }
   }
+
+  Future<bool> crear({
+    required String nombre,
+    required String correo,
+    required String contrasena,
+    required String rol,
+  }) async {
+    _guardando = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _repo.crear(
+        nombre: nombre,
+        correo: correo,
+        contrasena: contrasena,
+        rol: rol,
+      );
+      await cargar();
+      return true;
+    } on ExcepcionAuth catch (e) {
+      _error = e.mensaje;
+      return false;
+    } catch (_) {
+      _error = 'No se pudo crear el usuario.';
+      return false;
+    } finally {
+      _guardando = false;
+      notifyListeners();
+    }
+  }
 }

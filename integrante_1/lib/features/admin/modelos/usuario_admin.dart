@@ -19,7 +19,22 @@ class UsuarioAdmin {
   final String codigo;
   final DateTime? fechaRegistro;
 
-  bool get esAdmin => rol == 'administrador';
+  static const roles = <String, String>{
+    'estudiante': 'Estudiante',
+    'superadmin': 'Superadministrador',
+    'avisos': 'Encargado de avisos',
+    'comedor': 'Encargado de comedor',
+    'transporte': 'Encargado de transporte',
+    'medico': 'Encargado de servicio médico',
+    'social': 'Encargado de servicio social',
+    'servicios': 'Encargado de servicios',
+  };
+
+  bool get esSuperadmin => rol == 'superadmin' || rol == 'administrador';
+
+  bool get esGestor => rol != 'estudiante';
+
+  String get rolEtiqueta => roles[rol] ?? rol;
 
   factory UsuarioAdmin.fromJson(Map<String, dynamic> json) {
     final id = json['id'];

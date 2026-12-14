@@ -5,8 +5,11 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/tema.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../modelos/medico.dart';
 import '../providers/medico_provider.dart';
+import 'admin_medico_screen.dart';
+import 'recordatorios_salud_screen.dart';
 
 class MedicoScreen extends StatefulWidget {
   const MedicoScreen({super.key});
@@ -28,11 +31,26 @@ class _MedicoScreenState extends State<MedicoScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<MedicoProvider>();
     final servicio = provider.servicio;
+    final esGestor =
+        context.watch<AuthProvider>().usuario?.puedeGestionar('medico') ??
+        false;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Servicio médico'),
         actions: [
+          if (esGestor)
+            IconButton(
+              tooltip: 'Administrar servicio médico',
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const AdminMedicoScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.edit_outlined),
+            ),
           IconButton(
             onPressed: provider.cargando
                 ? null
@@ -97,6 +115,31 @@ class _MedicoScreenState extends State<MedicoScreen> {
             onPressed: () => _abrirMapa(context, servicio),
             icon: const Icon(Icons.map_outlined),
             label: const Text('Cómo llegar'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const RecordatoriosSaludScreen(
+                    servicio: 'medico',
+                    nombreServicio: 'Servicio médico',
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.notifications_active_outlined),
+            label: const Text('Mis recordatorios'),
+          ),
+          const SizedBox(height: 8),
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(14),
+              child: Text(
+                'Puedes crear recordatorios puntuales o semanales dentro del horario de atención (lunes a viernes, 08:00 a 18:00).',
+                style: TextStyle(color: TemaApp.textoSecundario),
+              ),
+            ),
           ),
         ],
       ),

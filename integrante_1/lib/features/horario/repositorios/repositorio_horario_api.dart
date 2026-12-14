@@ -85,7 +85,11 @@ class RepositorioHorarioApi implements RepositorioHorario {
       final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
         Constantes.rutaHorarioAnalizarFoto,
         data: form,
-        options: Options(contentType: 'multipart/form-data'),
+        options: Options(
+          contentType: 'multipart/form-data',
+          sendTimeout: const Duration(seconds: 120),
+          receiveTimeout: const Duration(seconds: 120),
+        ),
       );
       return ResultadoAnalisisHorario.fromJson(_mapa(respuesta.data));
     } on DioException catch (e) {

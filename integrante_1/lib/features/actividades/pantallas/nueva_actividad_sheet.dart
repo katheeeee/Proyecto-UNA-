@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/notificaciones/notificaciones_service.dart';
+import '../../../core/notificaciones/preferencias_notificaciones.dart';
 import '../../../core/tema.dart';
 import '../../auth/modelos/actividad.dart';
 import '../../horario/providers/horario_provider.dart';
+import '../../horario/utilidades/curso_en_curso.dart';
 import '../providers/actividades_provider.dart';
 import '../../inicio/providers/inicio_provider.dart';
 
@@ -35,13 +37,12 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
   final _titulo = TextEditingController();
   final _descripcion = TextEditingController();
   String? _curso;
+  bool _cursoManual = false;
+  bool _sugerenciaAplicada = false;
   late DateTime _fecha;
   TimeOfDay _hora = const TimeOfDay(hour: 23, minute: 59);
-  bool _unDiaAntes = false;
-  bool _unaHoraAntes = false;
-  bool _personalizado = false;
-  Duration _duracionPersonalizada = const Duration(hours: 2);
   bool _guardando = false;
+  bool _cincoMinutos = false;
 
   @override
   void initState() {
@@ -55,6 +56,15 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
     if (horario.bloques.isEmpty) {
       horario.cargar();
     }
+    _cargarPreferenciaCincoMin();
+  }
+
+  Future<void> _cargarPreferenciaCincoMin() async {
+    final prefs = context.read<PreferenciasNotificaciones?>();
+    if (prefs == null) return;
+    final valor = await prefs.cincoMinutosAntes();
+    if (!mounted) return;
+    setState(() => _cincoMinutos = valor);
   }
 
   @override
@@ -108,60 +118,6 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
     if (v != null) setState(() => _hora = v);
   }
 
-  Future<void> _pickPersonalizado() async {
-    final opciones = <Duration>[
-      const Duration(minutes: 30),
-      const Duration(hours: 2),
-      const Duration(hours: 6),
-      const Duration(hours: 12),
-      const Duration(days: 2),
-      const Duration(days: 3),
-    ];
-    final seleccionado = await showModalBottomSheet<Duration>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Text(
-                  'Recordarme antes',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                ),
-              ),
-              ...opciones.map(
-                (d) => ListTile(
-                  title: Text(_etiquetaDuracion(d)),
-                  onTap: () => Navigator.of(context).pop(d),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-    if (seleccionado != null) {
-      setState(() {
-        _duracionPersonalizada = seleccionado;
-        _personalizado = true;
-      });
-    }
-  }
-
-  String _etiquetaDuracion(Duration d) {
-    if (d.inDays >= 1) {
-      return '${d.inDays} ${d.inDays == 1 ? 'día' : 'días'} antes';
-    }
-    if (d.inHours >= 1) {
-      return '${d.inHours} ${d.inHours == 1 ? 'hora' : 'horas'} antes';
-    }
-    return '${d.inMinutes} minutos antes';
-  }
-
   void _msg(String t) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -197,33 +153,17 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
       return;
     }
 
-    final anticipaciones = <Duration>[];
-    if (_unDiaAntes) anticipaciones.add(const Duration(days: 1));
-    if (_unaHoraAntes) anticipaciones.add(const Duration(hours: 1));
-    if (_personalizado) anticipaciones.add(_duracionPersonalizada);
-    if (anticipaciones.isNotEmpty) {
-      final notif = NotificacionesService();
-      await notif.solicitarPermiso();
-      final idBase = provider.actividades
-          .where(
-            (a) =>
-                a.titulo == _titulo.text.trim() &&
-                a.curso == _curso &&
-                a.fechaEntrega == entrega,
-          )
-          .map((a) => a.id)
-          .cast<String?>()
-          .firstWhere((_) => true, orElse: () => null);
-      final clave =
-          idBase ?? '${_titulo.text.trim()}-${entrega.toIso8601String()}';
-      for (var i = 0; i < anticipaciones.length; i++) {
-        await notif.programarRecordatorioActividad(
-          id: notif.idRecordatorioActividad(clave, i),
-          tituloActividad: _titulo.text.trim(),
-          curso: _curso!,
-          fechaEntrega: entrega,
-          anticipacion: anticipaciones[i],
-        );
+    final notificaciones = context.read<NotificacionesService?>();
+    if (notificaciones != null) {
+      final permiso = await notificaciones.solicitarPermiso();
+      if (permiso) {
+        await notificaciones.solicitarPermisoAlarmasExactas();
+        final exactas = await notificaciones.alarmasExactasPermitidas();
+        if (!exactas && mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(content: Text('Sin alarmas exactas: los recordatorios se programarán de forma aproximada.')));
+        }
       }
     }
 
@@ -240,6 +180,14 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
     final horario = context.watch<HorarioProvider>();
     final actividades = context.watch<ActividadesProvider>();
     final cursos = _cursosDisponibles(horario, actividades);
+    final sugerido = cursoSugeridoAhora(horario.bloques);
+    if (!_cursoManual && _curso == null && sugerido != null && !_sugerenciaAplicada) {
+      _sugerenciaAplicada = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _cursoManual || _curso != null) return;
+        setState(() => _curso = sugerido);
+      });
+    }
     final valorCurso = (_curso != null && cursos.contains(_curso))
         ? _curso
         : null;
@@ -286,6 +234,7 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
                         ),
                         const SizedBox(height: 18),
                         DropdownButtonFormField<String>(
+                          key: ValueKey('curso-${_curso ?? ''}-${cursos.length}'),
                           initialValue: valorCurso,
                           isExpanded: true,
                           decoration: const InputDecoration(
@@ -303,11 +252,25 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
                                 ),
                               )
                               .toList(),
-                          onChanged: (v) => setState(() => _curso = v),
+                          onChanged: (v) => setState(() {
+                            _cursoManual = true;
+                            _curso = v;
+                          }),
                           validator: (v) => (v == null || v.isEmpty)
                               ? 'Selecciona un curso'
                               : null,
                         ),
+                        if (_curso != null && !_cursoManual)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 6, left: 4),
+                            child: Text(
+                              'Sugerido por tu horario (puedes cambiarlo)',
+                              style: TextStyle(
+                                color: TemaApp.textoSecundario,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 14),
                         TextFormField(
                           controller: _titulo,
@@ -321,6 +284,32 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
                               : null,
                         ),
                         const SizedBox(height: 14),
+                        Text('Recordatorios',
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 8),
+                        const Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            Chip(label: Text('Según tipo (automático)')),
+                            Chip(label: Text('Al vencer (siempre)')),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _cincoMinutos,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text('5 minutos antes'),
+                          subtitle: const Text('Opcional (puedes cambiarlo en Perfil > Notificaciones)'),
+                          onChanged: (v) async {
+                            final valor = v ?? false;
+                            setState(() => _cincoMinutos = valor);
+                            final prefs = context.read<PreferenciasNotificaciones?>();
+                            await prefs?.setCincoMinutosAntes(valor);
+                          },
+                        ),
+                        const SizedBox(height: 8),
                         TextFormField(
                           controller: _descripcion,
                           maxLines: 3,
@@ -364,54 +353,7 @@ class _NuevaActividadSheetState extends State<_NuevaActividadSheet> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 18),
-                        const Text(
-                          'Recordarme',
-                          style: TextStyle(
-                            color: TemaApp.verdeOscuro,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilterChip(
-                              label: const Text('1 día antes'),
-                              selected: _unDiaAntes,
-                              onSelected: (v) =>
-                                  setState(() => _unDiaAntes = v),
-                              selectedColor: TemaApp.menta,
-                              checkmarkColor: TemaApp.verdeOscuro,
-                            ),
-                            FilterChip(
-                              label: const Text('1 hora antes'),
-                              selected: _unaHoraAntes,
-                              onSelected: (v) =>
-                                  setState(() => _unaHoraAntes = v),
-                              selectedColor: TemaApp.menta,
-                              checkmarkColor: TemaApp.verdeOscuro,
-                            ),
-                            FilterChip(
-                              label: Text(
-                                _personalizado
-                                    ? 'Personalizado (${_etiquetaDuracion(_duracionPersonalizada)})'
-                                    : 'Personalizado',
-                              ),
-                              selected: _personalizado,
-                              onSelected: (v) {
-                                if (v) {
-                                  _pickPersonalizado();
-                                } else {
-                                  setState(() => _personalizado = false);
-                                }
-                              },
-                              selectedColor: TemaApp.menta,
-                              checkmarkColor: TemaApp.verdeOscuro,
-                            ),
-                          ],
-                        ),
+
                         const SizedBox(height: 28),
                         FilledButton(
                           onPressed: _guardando ? null : _guardar,
