@@ -12,12 +12,20 @@ class BienvenidaScreen extends StatelessWidget {
   const BienvenidaScreen({super.key});
 
   Future<void> _comenzar(BuildContext context) async {
+    final auth = context.read<AuthProvider>();
+    final esGestor = auth.usuario?.esGestor ?? false;
+    if (esGestor) {
+      auth.consumirBienvenida();
+      if (!context.mounted) return;
+      context.go(RutasApp.panel);
+      return;
+    }
     final horario = context.read<HorarioProvider>();
     if (!horario.tieneHorario && !horario.cargando) {
       await horario.cargar();
     }
     if (!context.mounted) return;
-    context.read<AuthProvider>().consumirBienvenida();
+    auth.consumirBienvenida();
     if (horario.error == null && !horario.tieneHorario) {
       context.go(RutasApp.horarioConfig);
     } else {
@@ -28,6 +36,7 @@ class BienvenidaScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final usuario = context.watch<AuthProvider>().usuario;
+    final esGestor = usuario?.esGestor ?? false;
     final nombre = (usuario?.nombreCompleto ?? 'estudiante').trim();
     final primerNombre = nombre.isEmpty
         ? 'estudiante'
@@ -92,7 +101,9 @@ class BienvenidaScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Tu vida universitaria en un solo lugar',
+                      esGestor
+                          ? 'Gestiona los servicios de UNA+ desde tu panel'
+                          : 'Tu vida universitaria en un solo lugar',
                       style: Theme.of(context).textTheme.bodyMedium
                           ?.copyWith(color: TemaApp.textoSecundario),
                     ),
@@ -104,24 +115,43 @@ class BienvenidaScreen extends StatelessWidget {
                         mainAxisSpacing: 12,
                         childAspectRatio: 1.35,
                         physics: const NeverScrollableScrollPhysics(),
-                        children: const [
-                          _TarjetaFuncion(
-                            icono: Icons.calendar_month_outlined,
-                            titulo: 'Horario y tareas',
-                          ),
-                          _TarjetaFuncion(
-                            icono: Icons.directions_bus_outlined,
-                            titulo: 'Transporte universitario',
-                          ),
-                          _TarjetaFuncion(
-                            icono: Icons.medical_services_outlined,
-                            titulo: 'Servicio médico',
-                          ),
-                          _TarjetaFuncion(
-                            icono: Icons.volunteer_activism_outlined,
-                            titulo: 'Servicio social',
-                          ),
-                        ],
+                        children: esGestor
+                            ? const [
+                                _TarjetaFuncion(
+                                  icono: Icons.campaign_outlined,
+                                  titulo: 'Avisos y comunicados',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.restaurant_outlined,
+                                  titulo: 'Comedor universitario',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.medical_services_outlined,
+                                  titulo: 'Servicios de atención',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.admin_panel_settings_outlined,
+                                  titulo: 'Gestión por rol',
+                                ),
+                              ]
+                            : const [
+                                _TarjetaFuncion(
+                                  icono: Icons.calendar_month_outlined,
+                                  titulo: 'Horario y tareas',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.directions_bus_outlined,
+                                  titulo: 'Transporte universitario',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.medical_services_outlined,
+                                  titulo: 'Servicio médico',
+                                ),
+                                _TarjetaFuncion(
+                                  icono: Icons.volunteer_activism_outlined,
+                                  titulo: 'Servicio social',
+                                ),
+                              ],
                       ),
                     ),
                     const SizedBox(height: 10),

@@ -5,6 +5,7 @@ import '../features/actividades/pantallas/actividad_form_screen.dart';
 import '../features/actividades/pantallas/actividades_screen.dart';
 import '../features/actividades/pantallas/nueva_actividad_sheet.dart';
 import '../features/admin/pantallas/admin_usuarios_screen.dart';
+import '../features/admin/pantallas/panel_gestion_screen.dart';
 import '../features/auth/modelos/actividad.dart';
 import '../features/auth/pantallas/bienvenida_screen.dart';
 import '../features/auth/pantallas/carga_screen.dart';
@@ -38,6 +39,7 @@ class RutasApp {
   static const String login = '/login';
   static const String registro = '/registro';
   static const String bienvenida = '/bienvenida';
+  static const String panel = '/panel';
   static const String inicio = '/inicio';
   static const String horario = '/horario';
   static const String horarioConfig = '/horario/configurar';
@@ -66,11 +68,16 @@ GoRouter crearRouter(AuthProvider auth) {
     refreshListenable: auth,
     redirect: (context, state) {
       final autenticado = auth.autenticado;
+      final esGestor = auth.usuario?.esGestor ?? false;
       final ubicacion = state.matchedLocation;
       final enCarga = ubicacion == RutasApp.carga;
       final enAuth =
           ubicacion == RutasApp.login || ubicacion == RutasApp.registro;
       final enBienvenida = ubicacion == RutasApp.bienvenida;
+      final esRutaEstudiante = ubicacion == RutasApp.inicio ||
+          ubicacion.startsWith(RutasApp.horario) ||
+          ubicacion.startsWith(RutasApp.actividades) ||
+          ubicacion == RutasApp.recordatorios;
 
       if (enCarga) {
         return null;
@@ -87,8 +94,18 @@ GoRouter crearRouter(AuthProvider auth) {
         }
         return RutasApp.bienvenida;
       }
+      final destino = esGestor ? RutasApp.panel : RutasApp.inicio;
       if (enAuth || enBienvenida) {
+        return destino;
+      }
+      if (esGestor && esRutaEstudiante) {
+        return RutasApp.panel;
+      }
+      if (!esGestor && ubicacion == RutasApp.panel) {
         return RutasApp.inicio;
+      }
+      if (ubicacion == RutasApp.adminUsuarios && !(auth.usuario?.esSuperadmin ?? false)) {
+        return destino;
       }
       return null;
     },
@@ -128,6 +145,20 @@ GoRouter crearRouter(AuthProvider auth) {
           GoRoute(
             path: RutasApp.actividades,
             builder: (context, state) => const ActividadesScreen(),
+          ),
+        ],
+      ),
+      ShellRoute(
+        builder: (context, state, child) {
+          return _ShellGestion(
+            ubicacion: state.matchedLocation,
+            child: child,
+          );
+        },
+        routes: [
+          GoRoute(
+            path: RutasApp.panel,
+            builder: (context, state) => const PanelGestionScreen(),
           ),
           GoRoute(
             path: RutasApp.perfil,
@@ -241,6 +272,40 @@ class _ShellNavegacion extends StatelessWidget {
           context,
           fechaInicial: context.read<InicioProvider>().fechaSeleccionada,
         ),
+      ),
+    );
+  }
+}
+
+class _ShellGestion extends StatelessWidget {
+  const _ShellGestion({required this.ubicacion, required this.child});
+
+  final String ubicacion;
+  final Widget child;
+
+  int get _indice => ubicacion.startsWith(RutasApp.perfil) ? 1 : 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _indice,
+        onDestinationSelected: (i) {
+          context.go(i == 1 ? RutasApp.perfil : RutasApp.panel);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Panel',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'Perfil',
+          ),
+        ],
       ),
     );
   }

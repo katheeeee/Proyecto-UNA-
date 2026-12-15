@@ -1,7 +1,7 @@
 name: integrante_1
 description: "Modulo Integrante 1 de UNA+: autenticacion, perfil y resumen de actividades."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+100
 
 environment:
   sdk: ^3.13.7
