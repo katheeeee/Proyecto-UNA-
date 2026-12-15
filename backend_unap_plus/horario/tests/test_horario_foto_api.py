@@ -187,6 +187,57 @@ def test_obtener_proveedor_gemini(monkeypatch):
     assert isinstance(proveedor, ia.GeminiProveedor)
 
 
+def test_gemini_usa_modelo_de_respaldo_cuando_hay_503(monkeypatch):
+    import sys
+    import types as tipos
+
+    class Parte:
+        def from_bytes(data, mime_type):
+            return None
+
+        def from_text(text):
+            return None
+
+    class Contenido:
+        def __init__(self, role, parts):
+            pass
+
+    class Configuracion:
+        def __init__(self, **kwargs):
+            pass
+
+    modelos_usados = []
+
+    class Modelos:
+        def generate_content(self, model, contents, config):
+            modelos_usados.append(model)
+            if len(modelos_usados) == 1:
+                raise Exception("503 UNAVAILABLE. high demand")
+            return tipos.SimpleNamespace(text='{"bloques":[],"advertencias":[]}')
+
+    class Cliente:
+        def __init__(self, api_key):
+            self.models = Modelos()
+
+    modulo_genai = tipos.SimpleNamespace(Client=Cliente)
+    modulo_genai.types = tipos.SimpleNamespace(
+        Part=Parte,
+        Content=Contenido,
+        GenerateContentConfig=Configuracion,
+    )
+    monkeypatch.setitem(sys.modules, "google", tipos.SimpleNamespace(genai=modulo_genai))
+    monkeypatch.setitem(sys.modules, "google.genai", modulo_genai)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_MODELO", "modelo-1")
+    monkeypatch.setenv("GEMINI_MODELOS_RESPALDO", "modelo-2")
+
+    proveedor = ia.GeminiProveedor()
+    texto = proveedor._generar(b"imagen", "image/jpeg", None)
+
+    assert '"bloques"' in texto
+    assert modelos_usados == ["modelo-1", "modelo-2"]
+
+
 def test_gemini_proveedor_mal_configurado(monkeypatch):
     monkeypatch.setenv("HORARIO_IA_PROVEEDOR", "gemini")
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)

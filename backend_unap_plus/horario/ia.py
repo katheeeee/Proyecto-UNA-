@@ -152,6 +152,25 @@ class GeminiProveedor(ProveedorIA):
     def __init__(self):
         self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         self.modelo = os.environ.get("GEMINI_MODELO", "").strip()
+        respaldo = os.environ.get(
+            "GEMINI_MODELOS_RESPALDO",
+            "gemini-3.1-flash-lite,gemini-3.6-flash",
+        )
+        self.modelos = [self.modelo]
+        for nombre in respaldo.split(","):
+            nombre = nombre.strip()
+            if nombre and nombre not in self.modelos:
+                self.modelos.append(nombre)
+
+    @staticmethod
+    def _es_fallo_temporal(exc):
+        texto = str(exc).upper()
+        return (
+            getattr(exc, "status_code", None) in (429, 503)
+            or "UNAVAILABLE" in texto
+            or "HIGH DEMAND" in texto
+            or "RESOURCE_EXHAUSTED" in texto
+        )
 
     def _generar(self, imagen_bytes, tipo_mime, respuesta_invalida):
         if not self.api_key or not self.modelo:
@@ -187,26 +206,34 @@ class GeminiProveedor(ProveedorIA):
                     ],
                 )
             )
-        try:
-            cliente = genai.Client(api_key=self.api_key)
-            respuesta = cliente.models.generate_content(
-                model=self.modelo,
-                contents=contenidos,
-                config=types.GenerateContentConfig(
-                    system_instruction=PROMPT_SISTEMA_HORARIO,
-                    max_output_tokens=4096,
-                    response_mime_type="application/json",
-                ),
-            )
-        except Exception as exc:
-            logger.exception("Fallo del proveedor Gemini al analizar el horario")
-            raise ErrorProveedorIA(
-                "No se pudo analizar la imagen en este momento. Inténtalo de nuevo.",
-                502,
-            ) from exc
-
-        texto = getattr(respuesta, "text", None) or ""
-        return texto
+        ultimo_error = None
+        for modelo in self.modelos:
+            try:
+                cliente = genai.Client(api_key=self.api_key)
+                respuesta = cliente.models.generate_content(
+                    model=modelo,
+                    contents=contenidos,
+                    config=types.GenerateContentConfig(
+                        system_instruction=PROMPT_SISTEMA_HORARIO,
+                        max_output_tokens=4096,
+                        response_mime_type="application/json",
+                    ),
+                )
+                return getattr(respuesta, "text", None) or ""
+            except Exception as exc:
+                ultimo_error = exc
+                if self._es_fallo_temporal(exc) and modelo != self.modelos[-1]:
+                    logger.warning("Modelo %s no disponible; se usa respaldo", modelo)
+                    continue
+                logger.exception("Fallo del proveedor Gemini al analizar el horario")
+                raise ErrorProveedorIA(
+                    "No se pudo analizar la imagen en este momento. Inténtalo de nuevo.",
+                    502,
+                ) from exc
+        raise ErrorProveedorIA(
+            "No se pudo analizar la imagen en este momento. Inténtalo de nuevo.",
+            502,
+        ) from ultimo_error
 
 
 def obtener_proveedor():
