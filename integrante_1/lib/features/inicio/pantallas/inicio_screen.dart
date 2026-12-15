@@ -209,7 +209,12 @@ class _InicioScreenState extends State<InicioScreen> {
                 onVerDetalle: (a) =>
                     context.push(RutasApp.actividadEditar, extra: a),
               ),
-              const SizedBox(height: 18),
+              if (!horario.cargando && !horario.tieneHorario)
+                _TarjetaHorarioNuevo(
+                  onSubir: () => context.push(RutasApp.horarioConfig),
+                ),
+              if (!horario.cargando && !horario.tieneHorario)
+                const SizedBox(height: 18),
               _TarjetaCursos(
                 titulo: esHoy
                     ? 'Cursos de hoy'
@@ -627,6 +632,73 @@ class _TarjetaActividadMini extends StatelessWidget {
               color: TemaApp.textoSecundario,
               fontSize: 11,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TarjetaHorarioNuevo extends StatelessWidget {
+  const _TarjetaHorarioNuevo({required this.onSubir});
+
+  final VoidCallback onSubir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: TemaApp.blanco,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: TemaApp.bordeSuave),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: TemaApp.menta.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: TemaApp.verdeOscuro,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Configura tu horario',
+                  style: TextStyle(
+                    color: TemaApp.verdeOscuro,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Sube una foto de tu horario o registra tus clases para ver tus cursos del día.',
+            style: TextStyle(
+              color: TemaApp.textoSecundario,
+              fontSize: 13,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: onSubir,
+            icon: const Icon(Icons.upload_outlined, size: 18),
+            label: const Text('Subir horario'),
           ),
         ],
       ),
