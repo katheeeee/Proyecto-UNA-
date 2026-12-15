@@ -6,6 +6,7 @@ import 'package:integrante_1/core/tema.dart';
 import 'package:integrante_1/features/auth/datos/mock_db.dart';
 import 'package:integrante_1/features/auth/providers/auth_provider.dart';
 import 'package:integrante_1/features/auth/repositorios/repositorio_auth_mock.dart';
+import 'package:integrante_1/features/perfil/pantallas/cambiar_contrasena_screen.dart';
 import 'package:integrante_1/features/perfil/pantallas/editar_perfil_screen.dart';
 import 'package:integrante_1/features/perfil/pantallas/perfil_screen.dart';
 import 'package:integrante_1/features/perfil/providers/perfil_provider.dart';
@@ -43,6 +44,10 @@ void main() {
         GoRoute(
           path: '/perfil/editar',
           builder: (context, state) => const EditarPerfilScreen(),
+        ),
+        GoRoute(
+          path: '/perfil/cambiar-contrasena',
+          builder: (context, state) => const CambiarContrasenaScreen(),
         ),
       ],
     );
@@ -85,6 +90,40 @@ void main() {
     expect(auth.usuario?.nombreCompleto, 'Ana Quispe Actualizada');
     expect(auth.usuario?.escuelaProfesional, 'Ingeniería de Software');
     expect(find.text('Ana Quispe Actualizada'), findsOneWidget);
+  });
+
+  testWidgets('cambia la contraseña desde el perfil', (tester) async {
+    final tokenAnterior = auth.token;
+    await tester.pumpWidget(_app(router, auth, perfil));
+    await tester.pumpAndSettle();
+
+    final botonCambiar = find.widgetWithText(
+      OutlinedButton,
+      'Cambiar contraseña',
+    );
+    await tester.ensureVisible(botonCambiar);
+    await tester.tap(botonCambiar);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cambiar contraseña'), findsWidgets);
+
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'UnapDemo2026');
+    await tester.enterText(campos.at(1), 'NuevaClave2026');
+    await tester.enterText(campos.at(2), 'NuevaClave2026');
+
+    final botonActualizar = find.widgetWithText(
+      FilledButton,
+      'Actualizar contraseña',
+    );
+    await tester.ensureVisible(botonActualizar);
+    await tester.tap(botonActualizar);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CambiarContrasenaScreen), findsNothing);
+    expect(auth.error, isNull);
+    expect(auth.token, isNotNull);
+    expect(auth.token, isNot(tokenAnterior));
   });
 }
 

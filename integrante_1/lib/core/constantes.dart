@@ -21,6 +21,7 @@ class Constantes {
   static const String rutaLoginGoogle = '/auth/google/';
   static const String rutaPerfil = '/auth/perfil/';
   static const String rutaLogout = '/auth/logout/';
+  static const String rutaCambiarContrasena = '/auth/cambiar-contrasena/';
   static const String rutaActividades = '/actividades/';
   static const String rutaActividadesPendientes =
       '/actividades/?pendientes=true';

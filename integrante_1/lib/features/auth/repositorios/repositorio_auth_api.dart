@@ -129,6 +129,29 @@ class RepositorioAuthApi implements RepositorioAuth {
   }
 
   @override
+  Future<String> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    try {
+      final respuesta = await _cliente.dio.post<Map<String, dynamic>>(
+        Constantes.rutaCambiarContrasena,
+        data: {'actual': actual, 'nueva': nueva},
+      );
+      final token = _mapa(respuesta.data)['token'];
+      if (token is! String || token.isEmpty) {
+        throw const ExcepcionAuth(
+          'No se pudo actualizar la contraseña. Inténtalo de nuevo.',
+          codigo: 'respuesta_invalida',
+        );
+      }
+      return token;
+    } on DioException catch (error) {
+      throw _convertir(error);
+    }
+  }
+
+  @override
   Future<List<Actividad>> obtenerActividadesPendientes() async {
     try {
       final respuesta = await _cliente.dio.get<List<dynamic>>(

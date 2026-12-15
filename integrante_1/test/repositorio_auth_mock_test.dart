@@ -78,6 +78,47 @@ void main() {
     expect(perfil.escuelaProfesional, 'Ingeniería de Software');
   });
 
+  test('cambia la contraseña y permite entrar con la nueva', () async {
+    await repositorio.iniciarSesion(
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
+    );
+
+    final token = await repositorio.cambiarContrasena(
+      actual: 'UnapDemo2026',
+      nueva: 'NuevaClave2026',
+    );
+
+    expect(token, isNotEmpty);
+    await expectLater(
+      repositorio.iniciarSesion(
+        correo: 'ana@est.unap.edu.pe',
+        contrasena: 'UnapDemo2026',
+      ),
+      throwsA(isA<ExcepcionAuth>()),
+    );
+    final sesion = await repositorio.iniciarSesion(
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'NuevaClave2026',
+    );
+    expect(sesion.usuario.correo, 'ana@est.unap.edu.pe');
+  });
+
+  test('rechaza el cambio con la contraseña actual incorrecta', () async {
+    await repositorio.iniciarSesion(
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
+    );
+
+    await expectLater(
+      repositorio.cambiarContrasena(
+        actual: 'incorrecta',
+        nueva: 'NuevaClave2026',
+      ),
+      throwsA(isA<ExcepcionAuth>()),
+    );
+  });
+
   test('devuelve 6 actividades pendientes ordenadas por fecha', () async {
     await repositorio.iniciarSesion(
       correo: 'ana@est.unap.edu.pe',

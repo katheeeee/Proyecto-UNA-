@@ -27,6 +27,11 @@ abstract class RepositorioAuth {
     required String escuelaProfesional,
   });
 
+  Future<String> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  });
+
   Future<List<Actividad>> obtenerActividadesPendientes();
 
   Future<void> cerrarSesion();

@@ -127,6 +127,13 @@ class PerfilScreen extends StatelessWidget {
                         label: const Text('Notificaciones'),
                       ),
                       const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push(RutasApp.cambiarContrasena),
+                        icon: const Icon(Icons.lock_outline),
+                        label: const Text('Cambiar contraseña'),
+                      ),
+                      const SizedBox(height: 12),
                       if (usuario.esSuperadmin) ...[
                         OutlinedButton.icon(
                           onPressed: () => context.push(RutasApp.adminUsuarios),

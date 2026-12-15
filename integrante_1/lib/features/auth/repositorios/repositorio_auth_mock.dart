@@ -137,6 +137,29 @@ class RepositorioAuthMock implements RepositorioAuth {
   }
 
   @override
+  Future<String> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    await _esperar();
+    final usuario = _requerirUsuario();
+    if (!_db.validarContrasena(usuario.correo, actual)) {
+      throw const ExcepcionAuth(
+        'La contraseña actual no es correcta.',
+        codigo: 'contrasena_actual_invalida',
+      );
+    }
+    if (nueva.length < Constantes.longitudMinimaContrasena) {
+      throw const ExcepcionAuth(
+        'La contraseña debe tener al menos 8 caracteres',
+        codigo: 'contrasena_corta',
+      );
+    }
+    _db.actualizarContrasena(usuario.correo, nueva);
+    return _db.rotarToken(usuario);
+  }
+
+  @override
   Future<List<Actividad>> obtenerActividadesPendientes() async {
     await _esperar();
     _requerirUsuario();

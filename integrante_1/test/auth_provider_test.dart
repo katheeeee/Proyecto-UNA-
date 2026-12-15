@@ -86,6 +86,39 @@ void main() {
     expect(otroAuth.usuario?.correo, 'ana@est.unap.edu.pe');
   });
 
+  test('cambiar contraseña guarda el token nuevo', () async {
+    await auth.iniciarSesion(
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
+    );
+    final tokenAnterior = await almacen.leerToken();
+
+    final exito = await auth.cambiarContrasena(
+      actual: 'UnapDemo2026',
+      nueva: 'NuevaClave2026',
+    );
+
+    expect(exito, isTrue);
+    expect(auth.error, isNull);
+    expect(await almacen.leerToken(), isNotNull);
+    expect(await almacen.leerToken(), isNot(tokenAnterior));
+  });
+
+  test('cambiar contraseña expone el error de la contraseña actual', () async {
+    await auth.iniciarSesion(
+      correo: 'ana@est.unap.edu.pe',
+      contrasena: 'UnapDemo2026',
+    );
+
+    final exito = await auth.cambiarContrasena(
+      actual: 'incorrecta',
+      nueva: 'NuevaClave2026',
+    );
+
+    expect(exito, isFalse);
+    expect(auth.error, 'La contraseña actual no es correcta.');
+  });
+
   test('cerrar sesión elimina el token', () async {
     await auth.iniciarSesion(
       correo: 'ana@est.unap.edu.pe',

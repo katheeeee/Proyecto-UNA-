@@ -23,6 +23,7 @@ import '../features/horario/pantallas/horario_foto_screen.dart';
 import '../features/horario/pantallas/horario_revision_screen.dart';
 import '../features/horario/pantallas/horario_screen.dart';
 import '../features/inicio/pantallas/inicio_screen.dart';
+import '../features/perfil/pantallas/cambiar_contrasena_screen.dart';
 import '../features/perfil/pantallas/editar_perfil_screen.dart';
 import '../features/perfil/pantallas/perfil_screen.dart';
 import '../features/recordatorios/pantallas/recordatorios_screen.dart';
@@ -60,6 +61,7 @@ class RutasApp {
   static const String adminUsuarios = '/admin/usuarios';
   static const String perfil = '/perfil';
   static const String editarPerfil = '/perfil/editar';
+  static const String cambiarContrasena = '/perfil/cambiar-contrasena';
 }
 
 GoRouter crearRouter(AuthProvider auth) {
@@ -169,6 +171,10 @@ GoRouter crearRouter(AuthProvider auth) {
       GoRoute(
         path: RutasApp.editarPerfil,
         builder: (context, state) => const EditarPerfilScreen(),
+      ),
+      GoRoute(
+        path: RutasApp.cambiarContrasena,
+        builder: (context, state) => const CambiarContrasenaScreen(),
       ),
       GoRoute(
         path: RutasApp.horarioConfig,

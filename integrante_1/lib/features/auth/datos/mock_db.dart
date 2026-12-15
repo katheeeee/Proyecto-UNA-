@@ -144,6 +144,10 @@ class MockDb {
     return _contrasenas[normalizarCorreo(correo)] == contrasena;
   }
 
+  void actualizarContrasena(String correo, String contrasena) {
+    _contrasenas[normalizarCorreo(correo)] = contrasena;
+  }
+
   Usuario? buscarPorId(String id) {
     for (final usuario in _usuarios.values) {
       if (usuario.id == id) {
@@ -195,13 +199,19 @@ class MockDb {
     return List.unmodifiable(pendientes);
   }
 
+  int _siguienteTokenRotado = 1;
+
   String generarToken(Usuario usuario) => 'mock-token-${usuario.id}';
+
+  String rotarToken(Usuario usuario) =>
+      'mock-token-${usuario.id}-rotado-${_siguienteTokenRotado++}';
 
   Usuario? usuarioDesdeToken(String token) {
     if (!token.startsWith('mock-token-')) {
       return null;
     }
-    return buscarPorId(token.substring('mock-token-'.length));
+    final id = token.substring('mock-token-'.length).split('-').first;
+    return buscarPorId(id);
   }
 
   List<Actividad> _crearActividades(DateTime referencia) {

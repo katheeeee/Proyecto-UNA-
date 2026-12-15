@@ -231,6 +231,34 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> cambiarContrasena({
+    required String actual,
+    required String nueva,
+  }) async {
+    _procesando = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final token = await _repositorio.cambiarContrasena(
+        actual: actual,
+        nueva: nueva,
+      );
+      await _almacen.guardarToken(token);
+      _token = token;
+      return true;
+    } on ExcepcionAuth catch (excepcion) {
+      _error = excepcion.mensaje;
+      return false;
+    } catch (_) {
+      _error = 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+      return false;
+    } finally {
+      _procesando = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> cerrarSesion() async {
     try {
       await _repositorio.cerrarSesion();
